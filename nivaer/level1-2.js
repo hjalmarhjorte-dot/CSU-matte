@@ -8,6 +8,9 @@
 
         const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
         const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        // Visuella modeller från modeller.js (om filen saknas visas stödtrappan utan modell)
+        const model = (fn, o) => (window.SPIDER_MODELS && window.SPIDER_MODELS[fn]) ? window.SPIDER_MODELS[fn](o) : undefined;
+        const sv = (n) => String(Math.round(n * 1000) / 1000).replace('.', ',').replace(/^-/, '−');
 
         // --- LEVEL 1: TIMES SQUARE (Taluppfattning & Tals användning) ---
         window.SPIDER_LEVELS.push({
@@ -68,6 +71,9 @@
                                 `Räkna ut multiplikationen ${b} · ${c} först, innan du lägger till ${a}.`,
                                 `Steg 1: ${b} · ${c} = ${b * c}. Steg 2: ${a} + ${b * c} = ${ans}.`
                             ],
+                            modelStep: model('stapelmodell', { parts: [{ value: a, label: String(a) }, { value: Math.max(b * c, a * 1.5), label: `${b} · ${c}`, shade: true }], totalLabel: 'Hela koden = ?', caption: `${b} · ${c} är ett eget block. Räkna ut blocket först.` }),
+                            workedExample: (() => { const a2 = randInt(2, 9), b2 = randInt(2, 8), c2 = randInt(2, 7); return model('exempel', { task: `${a2} + ${b2} · ${c2}`, steps: [`Hitta multiplikationen: ${b2} · ${c2}`, `${b2} · ${c2} = ${b2 * c2}`, `${a2} + ${b2 * c2} = ${a2 + b2 * c2}`], answer: a2 + b2 * c2 }); })(),
+                            steps: [{ label: `${b} · ${c} =`, answer: String(b * c) }, { label: `${a} + ${b * c} =`, answer: String(ans) }],
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (n === wrongLeftToRight) return 'Räknade från vänster till höger – missade multiplikation före addition.';
@@ -106,6 +112,9 @@
                                 `Börja på ${start} och räkna ${up} steg åt höger (uppåt) på tallinjen.`,
                                 `${start} + ${up} = ${ans} (eftersom ${Math.abs(start)} - ${up} = ${Math.abs(ans)}, men vi är fortfarande under 0).`
                             ],
+                            modelStep: model('tallinje', { min: start - 1, max: 2, jumps: [{ from: start, to: ans, label: `+${up}` }], marks: [{ value: start }, { value: ans, label: '?', color: '#34d399' }] }),
+                            workedExample: (() => { const s2 = -randInt(5, 12), u2 = randInt(2, Math.abs(s2) - 1), e2 = s2 + u2; return model('exempel', { task: `Hissen står på ${sv(s2)} och åker upp ${u2} våningar.`, model: model('tallinje', { min: s2 - 1, max: 2, jumps: [{ from: s2, to: e2, label: `+${u2}` }], marks: [{ value: s2 }, { value: e2, color: '#34d399' }] }), steps: [`Börja på ${sv(s2)}.`, `Upp betyder åt höger, mot 0.`, `${u2} steg åt höger: ${sv(s2)} + ${u2} = ${sv(e2)}`], answer: sv(e2) }); })(),
+                            steps: [{ label: `Hur många steg är det från ${start} upp till 0?`, answer: String(-start) }, { label: `Du åker ${up} steg. Hur många steg är det då kvar till 0?`, answer: String(-start - up) }, { label: 'Alltså hamnar du på våning', answer: String(ans) }],
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (n === wrongDir) return 'Gick åt fel håll på tallinjen vid addition till ett negativt tal.';
@@ -144,6 +153,9 @@
                                 `Kolla Peters lapp #3: 1/4 = 0,25 = 25%, 1/2 = 0,5 = 50%, 1/5 = 0,2 = 20%.`,
                                 `Bråket ${item.frac} motsvarar ${item.dec.replace('.', ',')} i decimalform och ${item.pct}% i procent.`
                             ],
+                            modelStep: (() => { const [nu, de] = item.frac.split('/').map(Number); return model('brakstapel', { num: nu, den: de, percent: askPercent, decimal: !askPercent, endsOnly: true }); })(),
+                            workedExample: (() => { const ex = pick(pairs.filter(x => x.frac !== item.frac)); const [nu, de] = ex.frac.split('/').map(Number); return model('exempel', { task: askPercent ? `Hur många procent är ${ex.frac}?` : `Skriv ${ex.frac} i decimalform.`, model: model('brakstapel', { num: nu, den: de, percent: askPercent, decimal: !askPercent }), steps: askPercent ? [`Hela är 100 %. Den är delad i ${de} lika delar.`, `En del: 100 / ${de} = ${100 / de} %`, `${nu} del${nu > 1 ? 'ar' : ''}: ${nu} · ${100 / de} = ${ex.pct} %`] : [`${ex.frac} = ${ex.pct} % = ${ex.pct} hundradelar`, `${ex.pct} hundradelar = 0,${ex.pct.padStart(2, '0')}`, `0,${ex.pct.padStart(2, '0')} = ${ex.dec.replace('.', ',')}`], answer: askPercent ? ex.pct + ' %' : ex.dec.replace('.', ',') }); })(),
+                            steps: (() => { const [nu, de] = item.frac.split('/').map(Number); return askPercent ? [{ label: `En del är 100 / ${de} =`, answer: String(100 / de) }, { label: `${nu} del${nu > 1 ? 'ar' : ''} är ${nu} · ${100 / de} =`, answer: item.pct }] : [{ label: `Hur många procent är ${item.frac}?`, answer: item.pct }, { label: `${item.pct} hundradelar i decimalform =`, answer: item.dec }]; })(),
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (!askPercent && n === item.wrongDec) return 'Förväxlade nämnaren direkt med tiondelssiffran (t.ex. 1/4 = 0,4).';
@@ -176,6 +188,9 @@
                                 `Lägg ihop entalen för sig, tiondelarna för sig och hundradelarna för sig.`,
                                 `${aStr}0 + ${bStr} = ${String(ans).replace('.', ',')}.`
                             ],
+                            modelStep: model('positionstavla', { rows: [a.toFixed(1), b.toFixed(2)], decimals: 2, sum: '?' }),
+                            workedExample: (() => { const a2 = randInt(1, 5) + randInt(2, 8) / 10, b2 = randInt(1, 4) + randInt(15, 45) / 100, s2 = Math.round((a2 + b2) * 100) / 100; return model('exempel', { task: `${sv(a2)} + ${b2.toFixed(2).replace('.', ',')}`, model: model('positionstavla', { rows: [a2.toFixed(1), b2.toFixed(2)], decimals: 2, sum: s2.toFixed(2) }), steps: [`Skriv en nolla så att båda har hundradelar: ${a2.toFixed(2).replace('.', ',')}`, `Ställ kommatecken under kommatecken.`, `Räkna hundradelar, tiondelar och ental var för sig: ${sv(s2)}`], answer: sv(s2) }); })(),
+                            steps: (() => { const ia = Math.floor(a), ib = Math.floor(b), da = Math.round((a - ia) * 100) / 100, db = Math.round((b - ib) * 100) / 100; return [{ label: `Heltalen: ${ia} + ${ib} =`, answer: String(ia + ib) }, { label: `Decimalerna: ${da.toFixed(2).replace('.', ',')} + ${db.toFixed(2).replace('.', ',')} =`, answer: String(Math.round((da + db) * 100) / 100) }, { label: 'Lägg ihop allt =', answer: String(ans) }]; })(),
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 const intA = Math.floor(a), decA = Math.round((a - intA) * 10);
@@ -315,6 +330,9 @@
                                 askArea ? `Ställ upp: ${b} · ${h}` : `Ställ upp: ${b} + ${h} + ${b} + ${h}`,
                                 askArea ? `Area = ${b} · ${h} = ${area} m².` : `Omkrets = ${b} + ${h} + ${b} + ${h} = ${perim} m.`
                             ],
+                            modelStep: askArea ? model('rutnat', { w: b, h: h, unit: 'm', highlightRow: true, caption: `Varje ruta är 1 m². En rad har ${b} rutor och det finns ${h} rader.` }) : model('rutnat', { w: b, h: h, unit: 'm', perimeter: true, caption: 'Den rosa kanten runt om är omkretsen.' }),
+                            workedExample: (() => { const b2 = randInt(4, 9), h2 = randInt(3, 6); return askArea ? model('exempel', { task: `Rektangel ${b2} m · ${h2} m. Area?`, steps: [`En rad har ${b2} rutor.`, `Det finns ${h2} rader.`, `${b2} · ${h2} = ${b2 * h2}`], answer: `${b2 * h2} m²` }) : model('exempel', { task: `Rektangel ${b2} m och ${h2} m. Omkrets?`, steps: [`En lång och en kort sida: ${b2} + ${h2} = ${b2 + h2}`, `Det finns två av varje: ${b2 + h2} · 2 = ${2 * (b2 + h2)}`], answer: `${2 * (b2 + h2)} m` }); })(),
+                            steps: askArea ? [{ label: 'Hur många rutor har en rad?', answer: String(b) }, { label: 'Hur många rader finns det?', answer: String(h) }, { label: `${b} · ${h} =`, answer: String(area) }] : [{ label: `En lång och en kort sida: ${b} + ${h} =`, answer: String(b + h) }, { label: `Två av varje: ${b + h} · 2 =`, answer: String(perim) }],
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (askArea && n === perim) return 'Förväxlade area med omkrets på rektangel.';

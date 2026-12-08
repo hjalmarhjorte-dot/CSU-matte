@@ -850,7 +850,7 @@
             const h = Array.isArray(task.hints) ? task.hints.filter(Boolean) : [];
             const ladder = [];
             if (h.length) ladder.push({ name: 'Tänk så här', kind: 'text', text: h[0] });
-            if (task.modelStep) ladder.push({ name: 'Visa modellen', kind: 'html', html: task.modelStep });
+            if (task.modelStep) ladder.push({ name: 'Visa modellen', kind: 'html', html: (h.length >= 3 ? `<div class="mb-1">${escHtml(h[1])}</div>` : '') + task.modelStep });
             else if (h.length >= 3) ladder.push({ name: 'Ställ upp', kind: 'text', text: h[1] });
             if (task.workedExample) ladder.push({ name: 'Liknande exempel', kind: 'html', html: task.workedExample });
             if (Array.isArray(task.steps) && task.steps.length) ladder.push({ name: 'Räkna tillsammans', kind: 'steps', steps: task.steps });
@@ -1585,7 +1585,8 @@
         });
         document.getElementById('btn-tool-unlock').addEventListener('click', openUnlockTool);
         document.getElementById('btn-tool-review').addEventListener('click', openReviewTool);
-        document.getElementById('btn-tool-stencil').addEventListener('click', openStencilTool);
+        document.getElementById('btn-tool-stencil').addEventListener('click', () => openStencilTool());
+        document.getElementById('btn-tool-class').addEventListener('click', openClassTool);
         document.getElementById('btn-close-tool').addEventListener('click', closeNonBlockingModals);
         document.getElementById('btn-tool-back').addEventListener('click', () => {
             document.getElementById('modal-tool').classList.add('hidden');
@@ -1849,7 +1850,7 @@
             };
         }
 
-        function openStencilTool() {
+        function openStencilTool(preLvl, preSk) {
             openTool('STENCILGENERATOR 📝', `
                 <p class="text-slate-300">Skapa ett arbetsblad med nya uppgifter från spelets generatorer. Facit hamnar på en egen sida. Bladet öppnas i en ny flik där du skriver ut eller sparar som PDF.</p>
                 <div class="flex flex-wrap gap-2 items-end">
@@ -1868,6 +1869,10 @@
             };
             lvlSel.onchange = fill;
             fill();
+            if (typeof preLvl === 'number') {
+                lvlSel.value = String(preLvl); fill();
+                if (typeof preSk === 'number') document.querySelectorAll('.st-sk').forEach(c => { c.checked = Number(c.value) === preSk; });
+            }
             document.getElementById('st-make').onclick = () => {
                 const lvl = getAllLevelsSorted()[Number(lvlSel.value)];
                 const skills = Array.from(document.querySelectorAll('.st-sk')).filter(c => c.checked).map(c => lvl.skills[Number(c.value)]);
@@ -1917,6 +1922,189 @@ ${taskHtml}${keyHtml}</body></html>`;
             w.document.open();
             w.document.write(buildStencilHtml(lvl, skills, perSkill, withKey));
             w.document.close();
+        }
+
+        // =====================================================================
+        // KLASSÖVERSIKT: läraren läser in elevernas säkerhetskopior (stannar på lärarens dator)
+        // =====================================================================
+        const CLASS_KEY = 'spider_class_v1';
+        const ST_ICON = ['⚪', '🔴', '🟡', '🟢'];
+        const ST_CELL = ['bg-slate-800 text-slate-500', 'bg-red-600/85 text-white', 'bg-amber-400/85 text-slate-950', 'bg-emerald-600/85 text-white'];
+        const ST_TXT = ['Ej tränad', 'Behöver stöd', 'På gång', 'Behärskar'];
+        function loadClass() {
+            try { const c = JSON.parse(localStorage.getItem(CLASS_KEY) || 'null'); if (c && Array.isArray(c.students)) return c; } catch (e) {}
+            return { students: [] };
+        }
+        function storeClass(c) {
+            try { localStorage.setItem(CLASS_KEY, JSON.stringify(c)); } catch (e) { showToast('Klasslistan kunde inte sparas på datorn.', 'bg-red-600/90'); }
+        }
+        function skillStatusOf(st) {
+            if (!st || !st.attempts) return 0;
+            if (st.box >= 3) return 3;
+            return st.correct > 0 ? 2 : 1;
+        }
+        function slimStudent(data, fileName) {
+            const sv0 = normalizeSave(data.save);
+            const stats = {};
+            Object.keys(sv0.skillStats).forEach(k => {
+                const x = sv0.skillStats[k] || {};
+                stats[k] = { box: x.box || 0, attempts: x.attempts || 0, correct: x.correct || 0, hintsUsed: x.hintsUsed || 0 };
+            });
+            return {
+                name: (sv0.studentName || String(fileName || 'Elev').replace(/\.json$/i, '')).slice(0, 30),
+                exportedAt: data.exportedAt || new Date(0).toISOString(),
+                totalAnswered: sv0.totalAnswered, totalCorrect: sv0.totalCorrect,
+                completedLevels: sv0.completedLevels.slice(),
+                skillStats: stats,
+                misconceptions: sv0.misconceptions.slice(0, 200).map(m => ({ diagnosis: m.diagnosis, skillName: m.skillName })),
+                flags: sv0.flags.length
+            };
+        }
+        function importClassFiles(fileList) {
+            const files = Array.from(fileList || []);
+            return Promise.all(files.map(f => new Promise(res => {
+                const r = new FileReader();
+                r.onload = () => { let d = null; try { d = JSON.parse(String(r.result || '')); } catch (e) {} res({ f, d }); };
+                r.onerror = () => res({ f, d: null });
+                r.readAsText(f);
+            }))).then(list => {
+                const c = loadClass();
+                let added = 0, updated = 0, bad = 0, older = 0;
+                list.forEach(({ f, d }) => {
+                    if (!d || d.app !== 'spider-matte' || !d.save || typeof d.save !== 'object') { bad++; return; }
+                    const st = slimStudent(d, f.name);
+                    const i = c.students.findIndex(x => x.name.toLowerCase() === st.name.toLowerCase());
+                    if (i < 0) { c.students.push(st); added++; }
+                    else if (st.exportedAt >= c.students[i].exportedAt) { c.students[i] = st; updated++; }
+                    else older++;
+                });
+                c.students.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+                storeClass(c);
+                return { added, updated, bad, older };
+            });
+        }
+        function classAnalysis(c) {
+            const levels = getAllLevelsSorted();
+            const skills = [];
+            levels.forEach((l, li) => (l.skills || []).forEach((sk, si) => skills.push({ l, li, sk, si })));
+            const rows = skills.map(x => {
+                const sts = c.students.map(st => skillStatusOf(st.skillStats[x.sk.skillId]));
+                return Object.assign({}, x, { sts, red: sts.filter(v => v === 1).length, yellow: sts.filter(v => v === 2).length, green: sts.filter(v => v === 3).length, none: sts.filter(v => v === 0).length });
+            });
+            const weak = rows.filter(r => r.red + r.yellow > 0).sort((a, b) => (b.red * 2 + b.yellow) - (a.red * 2 + a.yellow)).slice(0, 6);
+            const mis = {};
+            c.students.forEach(st => {
+                const seen = new Set();
+                st.misconceptions.forEach(m => {
+                    const k = m.diagnosis + '||' + m.skillName;
+                    if (!mis[k]) mis[k] = { diagnosis: m.diagnosis, skillName: m.skillName, times: 0, students: 0 };
+                    mis[k].times++;
+                    if (!seen.has(k)) { seen.add(k); mis[k].students++; }
+                });
+            });
+            const misList = Object.values(mis).sort((a, b) => b.students - a.students || b.times - a.times).slice(0, 10);
+            return { rows, weak, misList };
+        }
+        const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) || d.getTime() === 0 ? '–' : d.toLocaleDateString('sv-SE'); };
+        const daysAgo = (iso) => (Date.now() - new Date(iso).getTime()) / 86400000;
+        function openClassTool() {
+            openTool('KLASSÖVERSIKT 👥', `
+                <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/10 text-slate-300 space-y-1">
+                    <p><b class="text-white">Så får du in eleverna:</b> eleven trycker 💾 Mina framsteg → Spara säkerhetskopia och lämnar filen till dig. Välj sedan alla filer här på en gång.</p>
+                    <p class="text-xs text-slate-400">Filerna läses bara på den här datorn. Inget skickas någonstans. Läser du in en nyare fil från samma elev ersätts den gamla.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 items-center">
+                    <label class="${btnCls} bg-cyan-600 hover:bg-cyan-500 cursor-pointer">📂 Välj elevfiler<input id="cl-files" type="file" accept=".json,application/json" multiple class="hidden"></label>
+                    <button id="cl-print" class="${btnCls} bg-slate-800 hover:bg-slate-700">🖨️ Skriv ut översikten</button>
+                    <button id="cl-clear" class="${btnCls} bg-slate-800 hover:bg-red-700">🗑️ Töm klasslistan</button>
+                    <span id="cl-status" class="text-xs text-slate-300"></span>
+                </div>
+                <div id="cl-body" class="space-y-4"></div>`);
+            document.getElementById('cl-files').onchange = (e) => {
+                importClassFiles(e.target.files).then(r => {
+                    document.getElementById('cl-status').textContent = `✅ ${r.added} nya, ${r.updated} uppdaterade` + (r.older ? `, ${r.older} äldre filer hoppades över` : '') + (r.bad ? ` · ❌ ${r.bad} ${r.bad === 1 ? 'fil var inte en säkerhetskopia' : 'filer var inte säkerhetskopior'} från spelet` : '');
+                    e.target.value = '';
+                    renderClassBody();
+                });
+            };
+            document.getElementById('cl-clear').onclick = () => {
+                if (!window.confirm('Ta bort alla elever från klassöversikten på den här datorn? Elevernas egna framsteg påverkas inte.')) return;
+                storeClass({ students: [] });
+                renderClassBody();
+            };
+            document.getElementById('cl-print').onclick = () => {
+                const c = loadClass();
+                if (!c.students.length) { showToast('Läs in elevfiler först.', 'bg-red-600/90'); return; }
+                const w = window.open('', '_blank');
+                if (!w) { showToast('Webbläsaren stoppade fönstret. Tillåt popup-fönster för spelet.', 'bg-red-600/90'); return; }
+                w.document.open(); w.document.write(buildClassPrintHtml(c)); w.document.close();
+            };
+            renderClassBody();
+        }
+        function renderClassBody() {
+            const c = loadClass(), body = document.getElementById('cl-body');
+            if (!body) return;
+            if (!c.students.length) { body.innerHTML = '<p class="text-slate-400">Inga elever inlästa ännu.</p>'; return; }
+            const A = classAnalysis(c);
+            const studentRows = c.students.map(st => {
+                const acc = st.totalAnswered ? Math.round(st.totalCorrect / st.totalAnswered * 100) : 0;
+                const g = Object.values(st.skillStats).filter(x => skillStatusOf(x) === 3).length;
+                const r = Object.values(st.skillStats).filter(x => skillStatusOf(x) === 1).length;
+                const old = daysAgo(st.exportedAt) > 14;
+                return `<tr class="border-t border-white/5"><td class="py-1.5 pr-3 font-bold text-white">${escHtml(st.name)}</td><td class="pr-3 ${old ? 'text-amber-300' : 'text-slate-300'}">${fmtDate(st.exportedAt)}${old ? ' ⚠️' : ''}</td><td class="pr-3">${st.totalAnswered}</td><td class="pr-3">${acc}%</td><td class="pr-3">${st.completedLevels.length}</td><td class="pr-3 text-emerald-300 font-bold">${g}</td><td class="text-red-300 font-bold">${r}</td></tr>`;
+            }).join('');
+            const weakHtml = A.weak.length ? A.weak.map(w => {
+                const names = c.students.filter((st, i) => w.sts[i] === 1).map(st => st.name);
+                return `<div class="bg-slate-950/60 rounded-xl p-3 border border-white/5 flex flex-wrap items-center justify-between gap-2">
+                    <div><div class="font-bold text-white">${escHtml(w.sk.name)} <span class="text-slate-400 font-normal text-xs">${escHtml(w.l.districtName)}</span></div>
+                    <div class="text-xs mt-0.5"><span class="text-red-300">🔴 ${w.red}</span> · <span class="text-amber-300">🟡 ${w.yellow}</span> · <span class="text-emerald-300">🟢 ${w.green}</span> · <span class="text-slate-400">⚪ ${w.none}</span></div>
+                    ${names.length ? `<div class="text-xs text-red-200 mt-0.5">Behöver stöd: ${names.map(escHtml).join(', ')}</div>` : ''}</div>
+                    <button class="cl-stencil ${btnCls} bg-emerald-700 hover:bg-emerald-600" data-l="${w.li}" data-s="${w.si}">📝 Stencil</button></div>`;
+            }).join('') : '<p class="text-slate-400">Inga delmoment med 🔴 eller 🟡 ännu.</p>';
+            const head = c.students.map(st => `<th class="px-1 pb-1 font-bold text-[10px] text-slate-300 align-bottom" title="${escHtml(st.name)}"><div style="writing-mode:vertical-rl;transform:rotate(180deg);max-height:90px;overflow:hidden">${escHtml(st.name)}</div></th>`).join('');
+            let lastL = null;
+            const matrix = A.rows.map(r => {
+                const sep = r.l !== lastL ? `<tr><td colspan="${c.students.length + 1}" class="pt-2 pb-1 text-[11px] font-bold text-cyan-300">${escHtml(r.l.districtName)}</td></tr>` : '';
+                lastL = r.l;
+                return sep + `<tr><td class="pr-2 py-0.5 text-xs text-slate-200 whitespace-nowrap">${escHtml(r.sk.name)}</td>${r.sts.map((v, i) => `<td class="p-0.5"><div class="w-6 h-6 rounded-md ${ST_CELL[v]} text-[10px] flex items-center justify-center" title="${escHtml(c.students[i].name)}: ${ST_TXT[v]}">${v === 3 ? '✓' : v === 1 ? '!' : v === 2 ? '~' : ''}</div></td>`).join('')}</tr>`;
+            }).join('');
+            const misHtml = A.misList.length ? A.misList.map(m => `<div class="bg-red-950/35 border border-red-400/30 rounded-xl px-3 py-2"><div class="text-amber-200 font-semibold">→ ${escHtml(m.diagnosis)}</div><div class="text-[11px] text-slate-400">${escHtml(m.skillName)} · ${m.students} elev${m.students === 1 ? '' : 'er'} · ${m.times} gånger</div></div>`).join('') : '<p class="text-slate-400">Inga loggade fel.</p>';
+            body.innerHTML = `
+                <section><h3 class="font-bold text-white mb-1">Elever (${c.students.length})</h3>
+                    <div class="overflow-x-auto"><table class="text-xs sm:text-sm text-slate-200 w-full"><thead class="text-left text-[11px] text-slate-400"><tr><th class="pr-3">Namn</th><th class="pr-3">Fil sparad</th><th class="pr-3">Besvarade</th><th class="pr-3">Rätt 1:a</th><th class="pr-3">Distrikt</th><th class="pr-3">🟢</th><th>🔴</th></tr></thead><tbody>${studentRows}</tbody></table></div>
+                    <p class="text-[11px] text-slate-400 mt-1">⚠️ = filen är äldre än 14 dagar. Be eleven spara en ny säkerhetskopia.</p></section>
+                <section><h3 class="font-bold text-white mb-1">Behöver genomgång först</h3><div class="space-y-2">${weakHtml}</div></section>
+                <section><h3 class="font-bold text-white mb-1">Alla delmoment</h3>
+                    <div class="text-[11px] text-slate-400 mb-1">🟢 ✓ Behärskar · 🟡 ~ På gång · 🔴 ! Behöver stöd · ⚪ Ej tränad</div>
+                    <div class="overflow-x-auto"><table><thead><tr><th></th>${head}</tr></thead><tbody>${matrix}</tbody></table></div></section>
+                <section><h3 class="font-bold text-white mb-1">Vanligaste felen i klassen</h3><div class="space-y-2 text-xs sm:text-sm">${misHtml}</div></section>`;
+            body.querySelectorAll('.cl-stencil').forEach(b => { b.onclick = () => openStencilTool(Number(b.dataset.l), Number(b.dataset.s)); });
+        }
+        function buildClassPrintHtml(c) {
+            const A = classAnalysis(c);
+            const col = ['#e2e8f0', '#fca5a5', '#fde68a', '#86efac'];
+            const mark = ['', '!', '~', '✓'];
+            let lastL = null;
+            const rows = A.rows.map(r => {
+                const sep = r.l !== lastL ? `<tr><td colspan="${c.students.length + 1}" class="dist">${escHtml(r.l.districtName)}</td></tr>` : '';
+                lastL = r.l;
+                return sep + `<tr><td class="sk">${escHtml(r.sk.name)}</td>${r.sts.map(v => `<td class="c" style="background:${col[v]}">${mark[v]}</td>`).join('')}</tr>`;
+            }).join('');
+            return `<!DOCTYPE html><html lang="sv"><head><meta charset="UTF-8"><title>Klassöversikt</title><style>
+body{font-family:Inter,system-ui,sans-serif;color:#0f172a;margin:24px;font-size:13px} h1{font-size:20px;margin:0 0 4px}
+table{border-collapse:collapse} th.n{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;padding:2px;max-height:110px}
+td.c{width:20px;height:20px;text-align:center;border:1px solid #fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+td.sk{padding-right:8px;white-space:nowrap} td.dist{font-weight:700;padding-top:8px;color:#0369a1}
+.leg span{display:inline-block;padding:1px 6px;margin-right:6px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.noprint button{font:inherit;font-weight:700;padding:8px 14px;border-radius:10px;border:0;background:#0f172a;color:#fff;cursor:pointer;margin-bottom:12px}
+li{margin:3px 0} @media print{.noprint{display:none} body{margin:10mm}}
+</style></head><body><div class="noprint"><button onclick="window.print()">🖨️ Skriv ut / spara som PDF</button></div>
+<h1>Klassöversikt – ${new Date().toLocaleDateString('sv-SE')}</h1>
+<div class="leg"><span style="background:${col[3]}">✓ Behärskar</span><span style="background:${col[2]}">~ På gång</span><span style="background:${col[1]}">! Behöver stöd</span><span style="background:${col[0]}">Ej tränad</span></div>
+<table><thead><tr><th></th>${c.students.map(st => `<th class="n">${escHtml(st.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+<h2 style="font-size:16px;margin-top:18px">Behöver genomgång först</h2><ol>${A.weak.map(w => `<li><b>${escHtml(w.sk.name)}</b> (${escHtml(w.l.districtName)}): ${w.red} behöver stöd, ${w.yellow} på gång${c.students.filter((st, i) => w.sts[i] === 1).length ? ' – ' + c.students.filter((st, i) => w.sts[i] === 1).map(st => escHtml(st.name)).join(', ') : ''}</li>`).join('')}</ol>
+<h2 style="font-size:16px">Vanligaste felen</h2><ol>${A.misList.map(m => `<li>${escHtml(m.diagnosis)} <i>(${escHtml(m.skillName)}, ${m.students} elever)</i></li>`).join('')}</ol>
+</body></html>`;
         }
 
         function applyTheme() {
