@@ -1,0 +1,23 @@
+OPERATION RÄDDA SPIDER-MAN – matematik åk 4–6
+=============================================
+
+Spela direkt från datorn
+  Dubbelklicka på index.html. Allt fungerar utan internet.
+
+Lägga upp som webblänk (GitHub Pages, gratis)
+  1. Skapa ett konto på github.com och välj "New repository", t.ex. namnet spider-matte (Public).
+  2. Välj "uploading an existing file" och dra in ALLT innehåll i den här mappen
+     (index.html, motor.js och mapparna nivaer, tema och vendor). Tryck "Commit changes".
+  3. Gå till Settings → Pages. Under "Branch" väljer du main och / (root) och trycker Save.
+  4. Efter någon minut finns spelet på https://DITT-ANVÄNDARNAMN.github.io/spider-matte/
+  Uppdatera spelet: ladda upp de nya filerna på samma sätt (de ersätter de gamla).
+  Elevernas framsteg ligger kvar i deras webbläsare även när spelet uppdateras.
+
+Framsteg och säkerhetskopia
+  Framstegen sparas automatiskt i webbläsaren på elevens dator.
+  Under "💾 Mina framsteg" kan eleven spara en säkerhetskopia (fil) och läsa in den igen.
+  Samma fil kan lämnas in till läraren.
+
+Lärarvy
+  Knappen "Lärarvy". Standard-PIN är 1234 – byt den direkt med "🔑 Byt PIN".
+  Där finns: rapport, flaggade uppgifter, 🔓 upplåsningskoder, 🔎 granskningsläge och 📝 stencilgenerator.
