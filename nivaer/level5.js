@@ -9,6 +9,22 @@
   /* ---------- Hjälpfunktioner (lokala för modulen) ---------- */
   const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // --- Stödtrappa v2 ---
+  const model = (fn, o) => (window.SPIDER_MODELS && window.SPIDER_MODELS[fn]) ? window.SPIDER_MODELS[fn](o) : undefined;
+  const S = (label, answer) => ({ label: String(label).replace(/(\d)\.(\d)/g, '$1,$2'), answer: String(answer) });
+  const kindOf = (o) => o.kind || String(o.sig).replace(/[\d_.\-].*$/, '');
+  function exampleOf(t) {
+    if (!window.SPIDER_MODELS) return undefined;
+    const h = Array.isArray(t.hints) ? t.hints : [];
+    return window.SPIDER_MODELS.exempel({
+      title: 'Liknande exempel (andra tal)',
+      task: t.prompt,
+      model: t.visualHtml ? '<div style="max-width:300px;margin:4px auto">' + t.visualHtml + '</div>' : '',
+      steps: h.slice(1),
+      answer: t.correctAnswer + (t.unit ? ' ' + t.unit : '')
+    });
+  }
   const shuffle = (arr) => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -58,7 +74,17 @@
       let out = build();
       for (let i = 0; i < 15 && out.sig === lastSig; i++) out = build();
       lastSig = out.sig;
-      return out.task;
+      const task = out.task;
+      if (out.steps && !task.steps) task.steps = out.steps;
+      if (out.model && !task.modelStep) task.modelStep = out.model;
+      if (!task.workedExample) {
+        const k = kindOf(out);
+        for (let i = 0; i < 150; i++) {
+          const o = build();
+          if (o.sig !== out.sig && kindOf(o) === k) { task.workedExample = exampleOf(o.task); break; }
+        }
+      }
+      return task;
     };
   }
 
@@ -150,6 +176,7 @@
       pts.slice(1).forEach((p) => rules.push([isX ? p.x : p.y, 'Läste av fel punkt (punkt ' + p.name + ').']));
       return {
         sig: type + A.x + A.y + pts.map((p) => p.x + '' + p.y).join(''),
+        kind: type, steps: [S('Hur många steg åt höger ligger A?', A.x), S('Hur många steg uppåt ligger A?', A.y), S(axis + '-koordinaten =', ans)],
         task: numTask(ans,
           'På hamnkartan ligger en container vid punkt A. Vilken ' + axis + '-koordinat har punkt A?',
           coordSvg(pts, 'Koordinatsystem med punkterna A, B och C'),
@@ -183,6 +210,7 @@
       });
       return {
         sig: 'which' + T.x + T.y,
+        steps: [S('Steg åt höger:', T.x), S('Steg uppåt:', T.y), S('Vilken punkt? (bokstav)', correct)],
         task: {
           prompt: 'Spider-Man har gömt en ledtråd i den container som ligger i (' + T.x + ', ' + T.y + '). Vilken punkt är det?',
           visualHtml: coordSvg(all, 'Koordinatsystem med punkterna A till E'),
@@ -214,6 +242,7 @@
       const d = Math.abs(a - b);
       return {
         sig: 'dist' + A.x + A.y + B.x + B.y,
+        model: model('tallinje', { min: 0, max: 8, jumps: [{ from: Math.min(a, b), to: Math.max(a, b), label: '? km' }], marks: [{ value: a, label: 'A' }, { value: b, label: 'B', color: '#38bdf8' }] }), steps: [S('A:s ' + (horiz ? 'x' : 'y') + '-koordinat:', a), S('B:s ' + (horiz ? 'x' : 'y') + '-koordinat:', b), S(Math.max(a, b) + ' − ' + Math.min(a, b) + ' =', d)],
         task: numTask(d,
           'Bryggan A ligger i (' + A.x + ', ' + A.y + ') och bryggan B i (' + B.x + ', ' + B.y + '). Varje ruta är 1 km. Hur många km är det mellan bryggorna?',
           coordSvg(pts, 'Koordinatsystem med bryggorna A och B'),
@@ -239,6 +268,7 @@
     const pts = [{ x: A.x, y: A.y, name: 'A', color: PT_COLORS[0] }];
     return {
       sig: 'move' + A.x + A.y + dx + dy + askX,
+      model: model('tallinje', { min: 0, max: 8, jumps: [{ from: askX ? A.x : A.y, to: ans, label: '+' + (askX ? dx : dy) }], marks: [{ value: askX ? A.x : A.y }, { value: ans, label: '?', color: '#34d399' }] }), steps: [S('Gammal ' + (askX ? 'x' : 'y') + '-koordinat:', askX ? A.x : A.y), S('Steg ' + (askX ? 'åt höger' : 'uppåt') + ':', askX ? dx : dy), S((askX ? A.x : A.y) + ' + ' + (askX ? dx : dy) + ' =', ans)],
       task: numTask(ans,
         'Färjan står vid punkt A (' + A.x + ', ' + A.y + '). Den åker ' + dx + ' steg åt höger och ' + dy + ' steg uppåt. Vilken ' + (askX ? 'x' : 'y') + '-koordinat har färjan nu?',
         coordSvg(pts, 'Koordinatsystem med färjan i punkt A'),
@@ -290,6 +320,7 @@
       const P = unitP * a, ans = unitP * b;
       return {
         sig: 'price' + unitP + a + b,
+        steps: [S('Pris för 1 ' + item.u + ': ' + P + ' / ' + a + ' =', unitP), S(unitP + ' · ' + b + ' =', ans)],
         task: numTask(ans,
           'I hamnens fiskhall kostar ' + a + ' ' + item.u + ' ' + item.n + ' ' + P + ' kr. Hur mycket kostar ' + b + ' ' + item.u + '?',
           doubleLineSvg(item.u, 'kr', [{ rel: 0, top: 0, bot: 0 }, { rel: 1, top: 1, bot: '?' }, { rel: a, top: a, bot: P }, { rel: b, top: b, bot: '?' }].sort((x, y) => x.rel - y.rel), 'Dubbel tallinje för ' + item.n),
@@ -313,6 +344,7 @@
       const D = d * m, ans = f * m;
       return {
         sig: 'fuel' + f + d + m,
+        steps: [S('Hur många gånger längre? ' + D + ' / ' + d + ' =', m), S(f + ' · ' + m + ' =', ans)],
         task: numTask(ans,
           'Hamnfärjan förbrukar ' + f + ' liter diesel på ' + d + ' km. Hur många liter går åt på ' + D + ' km?',
           doubleLineSvg('km', 'liter', [{ rel: 0, top: 0, bot: 0 }, { rel: 1, top: d, bot: f }, { rel: m, top: D, bot: '?' }], 'Dubbel tallinje: km och liter'),
@@ -335,6 +367,7 @@
       const v = 2 * rnd(3, 12), t = rnd(2, 5), ans = v * t;
       return {
         sig: 'speed' + v + t,
+        steps: [S('Km på 1 timme:', v), S(v + ' · ' + t + ' =', ans)],
         task: numTask(ans,
           'En lotsbåt kör hela tiden med farten ' + v + ' km/h (' + v + ' km varje timme). Hur långt kommer den på ' + t + ' timmar?',
           doubleLineSvg('timmar', 'km', [{ rel: 0, top: 0, bot: 0 }, { rel: 1, top: 1, bot: v }, { rel: t, top: t, bot: '?' }], 'Dubbel tallinje: timmar och km'),
@@ -356,6 +389,7 @@
       const v = 2 * rnd(3, 12), t = rnd(2, 6), D = v * t;
       return {
         sig: 'time' + v + t,
+        steps: [S('Km på 1 timme:', v), S(D + ' / ' + v + ' =', t)],
         task: numTask(t,
           'En lotsbåt kör hela tiden med farten ' + v + ' km/h. Hur många timmar tar det att köra ' + D + ' km?',
           doubleLineSvg('km', 'timmar', [{ rel: 0, top: 0, bot: 0 }, { rel: 1, top: v, bot: 1 }, { rel: t, top: D, bot: '?' }], 'Dubbel tallinje: km och timmar'),
@@ -380,6 +414,7 @@
     const ans = per * q;
     return {
       sig: 'recipe' + p + per + q,
+      steps: [S('Gram till 1 person: ' + g + ' / ' + p + ' =', per), S(per + ' · ' + q + ' =', ans)],
       task: numTask(ans,
         'Hamnkocken gör fiskgryta. Till ' + p + ' personer behövs ' + g + ' g fisk. Hur många gram fisk behövs till ' + q + ' personer?',
         doubleLineSvg('personer', 'gram', [{ rel: 0, top: 0, bot: 0 }, { rel: 1, top: 1, bot: '?' }, { rel: p, top: p, bot: g }, { rel: q, top: q, bot: '?' }].sort((x, y) => x.rel - y.rel), 'Dubbel tallinje: personer och gram'),
@@ -439,6 +474,7 @@
       rules.push([price / p, 'Delade priset med ' + p + ' i stället för att räkna ut ' + p + ' %.']);
       return {
         sig: type + price + p,
+        kind: type, steps: (p === 20 ? [S('10 % av ' + price + ' =', price / 10), S('20 % = 2 · ' + (price / 10) + ' =', disc)] : [S(p + ' % av ' + price + ' = ' + price + ' / ' + (100 / p) + ' =', disc)]).concat(saving ? [] : [S(price + ' − ' + disc + ' =', np)]),
         task: numTask(ans,
           item + ' i hamnbutiken kostar ' + price + ' kr. Nu är det ' + p + ' % rabatt. ' + (saving ? 'Hur många kronor sparar du?' : 'Vad kostar den efter rabatten?'),
           percentBarSvg(si.seg, si.fill, '0 %', '100 % = ' + price + ' kr', p + ' % = ? kr', 'Procentstapel för ' + price + ' kr'),
@@ -455,6 +491,7 @@
       const start = 20 * rnd(3, 15), lost = start * p / 100, ans = start - lost;
       return {
         sig: 'loss' + start + p,
+        steps: (p === 20 ? [S('10 % av ' + start + ' =', start / 10), S('20 % = 2 · ' + (start / 10) + ' =', lost)] : [S(p + ' % av ' + start + ' = ' + start + ' / ' + (100 / p) + ' =', lost)]).concat([S(start + ' − ' + lost + ' =', ans)]),
         task: numTask(ans,
           'Spider-båtens batteri har ' + start + ' energienheter. Under natten försvinner ' + p + ' % av energin. Hur många enheter finns kvar?',
           percentBarSvg(si.seg, si.fill, '0 %', '100 % = ' + start + ' enheter', p + ' % försvinner', 'Procentstapel för ' + start + ' enheter'),
@@ -477,6 +514,7 @@
       const total = 20 * rnd(2, 15), ans = total * p / 100;
       return {
         sig: 'partof' + total + p,
+        steps: p === 20 ? [S('10 % av ' + total + ' =', total / 10), S('20 % = 2 · ' + (total / 10) + ' =', ans)] : [S(p + ' % av ' + total + ' = ' + total + ' / ' + (100 / p) + ' =', ans)],
         task: numTask(ans,
           'I hamnen står ' + total + ' containrar. ' + p + ' % av dem är röda. Hur många röda containrar finns det?',
           percentBarSvg(si.seg, si.fill, '0 %', '100 % = ' + total + ' st', p + ' % = ? st', 'Procentstapel för ' + total + ' containrar'),
@@ -499,6 +537,7 @@
     const part = total * p / 100;
     return {
       sig: 'whatpct' + total + p,
+      steps: [S('En båt är värd 100 / ' + total + ' % =', 100 / total), S(part + ' · ' + (100 / total) + ' =', p)],
       task: numTask(p,
         'Av hamnens ' + total + ' båtar är ' + part + ' segelbåtar. Hur många procent av båtarna är segelbåtar?',
         percentBarSvg(si.seg, si.fill, '0', 'alla ' + total + ' båtar = 100 %', part + ' båtar = ? %', 'Stapel för ' + total + ' båtar'),
@@ -590,6 +629,7 @@
       if (fuel) rules.push([data[0] - v, 'Räknade ut hur mycket som gått åt i stället för hur mycket som finns kvar.']);
       return {
         sig: sig + t,
+        kind: 'read', steps: [S('Hur mycket är varje tunn linje värd?', yStep), S('Värdet vid timme ' + t + ':', v)],
         task: numTask(v,
           'Titta på linjegrafen. ' + (fuel ? 'Hur många liter bränsle fanns det i tanken efter ' + t + ' timmar?' : 'Hur långt från hamnen var färjan efter ' + t + ' timmar?'),
           visual,
@@ -609,6 +649,7 @@
       const verb = fuel ? 'minskade bränslet' : 'åkte färjan';
       return {
         sig: sig + t1 + t2,
+        kind: 'change', steps: [S('Värdet vid timme ' + t1 + ':', v1), S('Värdet vid timme ' + t2 + ':', v2), S(Math.max(v1, v2) + ' − ' + Math.min(v1, v2) + ' =', ans)],
         task: numTask(ans,
           'Titta på linjegrafen. ' + (fuel ? 'Hur många liter minskade bränslet mellan timme ' + t1 + ' och timme ' + t2 + '?' : 'Hur många km åkte färjan mellan timme ' + t1 + ' och timme ' + t2 + '?'),
           visual,
@@ -640,6 +681,7 @@
       ];
       return {
         sig: sig + t,
+        kind: 'when', steps: [S('Hur mycket är varje tunn linje värd?', yStep), S('Vid vilken timme är linjen på ' + V + '?', t)],
         task: numTask(t,
           'Titta på linjegrafen. Efter hur många timmar fanns det ' + V + ' liter bränsle kvar i tanken?',
           visual,
@@ -659,6 +701,7 @@
     const first = flatStarts[0], last = flatStarts[flatStarts.length - 1] + 1;
     return {
       sig: sig,
+      kind: 'pause', steps: [S('Timmen där linjen blir vågrät:', first), S('Timmen där den slutar vara vågrät:', last), S(last + ' − ' + first + ' =', dur)],
       task: numTask(dur,
         'Titta på linjegrafen. Under en del av resan låg färjan still vid en brygga. Hur många timmar låg den still?',
         visual,

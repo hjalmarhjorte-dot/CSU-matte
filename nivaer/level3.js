@@ -9,6 +9,22 @@
   /* ---------- Hjälpfunktioner (lokala för modulen) ---------- */
   const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // --- Stödtrappa v2 ---
+  const model = (fn, o) => (window.SPIDER_MODELS && window.SPIDER_MODELS[fn]) ? window.SPIDER_MODELS[fn](o) : undefined;
+  const S = (label, answer) => ({ label: String(label).replace(/(\d)\.(\d)/g, '$1,$2'), answer: String(answer) });
+  const kindOf = (o) => o.kind || String(o.sig).replace(/[\d_.\-].*$/, '');
+  function exampleOf(t) {
+    if (!window.SPIDER_MODELS) return undefined;
+    const h = Array.isArray(t.hints) ? t.hints : [];
+    return window.SPIDER_MODELS.exempel({
+      title: 'Liknande exempel (andra tal)',
+      task: t.prompt,
+      model: t.visualHtml ? '<div style="max-width:300px;margin:4px auto">' + t.visualHtml + '</div>' : '',
+      steps: h.slice(1),
+      answer: t.correctAnswer + (t.unit ? ' ' + t.unit : '')
+    });
+  }
   const shuffle = (arr) => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -50,7 +66,17 @@
       let out = build();
       for (let i = 0; i < 15 && out.sig === lastSig; i++) out = build();
       lastSig = out.sig;
-      return out.task;
+      const task = out.task;
+      if (out.steps && !task.steps) task.steps = out.steps;
+      if (out.model && !task.modelStep) task.modelStep = out.model;
+      if (!task.workedExample) {
+        const k = kindOf(out);
+        for (let i = 0; i < 150; i++) {
+          const o = build();
+          if (o.sig !== out.sig && kindOf(o) === k) { task.workedExample = exampleOf(o.task); break; }
+        }
+      }
+      return task;
     };
   }
 
@@ -164,6 +190,7 @@
       const eq = flip ? a + ' + x = ' + b : 'x + ' + a + ' = ' + b;
       return {
         sig: 'add' + x + '_' + a + flip,
+        kind: 'add', steps: [S('Vilket tal ska bort från båda sidor?', a), S('x = ' + b + ' − ' + a + ' =', x)],
         task: numTask(x,
           'Labbvågen måste vara i balans för att dörren ska öppnas. Lös ekvationen: ' + eq + '. Vad är x?',
           balanceSvg(flip ? [W(a), X()] : [X(), W(a)], [W(b)], 'Balansvåg: ' + eq),
@@ -186,6 +213,7 @@
       const eq = 'x − ' + a + ' = ' + b;
       return {
         sig: 'sub' + x + '_' + a,
+        kind: 'sub', steps: [S('Vilket tal ska läggas tillbaka på båda sidor?', a), S('x = ' + b + ' + ' + a + ' =', x)],
         task: numTask(x,
           'En del av energin (' + a + ' enheter) har läckt ut ur labbets batteri. Kvar finns ' + b + ' enheter. Lös ekvationen: ' + eq + '. Vad är x?',
           barModelSvg(a, b, 'Stapelmodell: ' + eq),
@@ -208,6 +236,7 @@
       const eq = a + 'x = ' + c;
       return {
         sig: 'mul' + a + '_' + x,
+        kind: 'mul', steps: [S('Hur många x-paket ligger på vågen?', a), S('x = ' + c + ' / ' + a + ' =', x)],
         task: numTask(x,
           'Lös ekvationen: ' + eq + '  (' + a + 'x betyder ' + a + ' · x). Vad är x?',
           balanceSvg(Xs(a), [W(c)], 'Balansvåg: ' + eq),
@@ -239,6 +268,7 @@
       ];
       return {
         sig: 'two' + a + '_' + x + '_' + b,
+        kind: 'two', steps: [S('Ta bort ' + b + ' från båda sidor: ' + c + ' − ' + b + ' =', c - b), S('Nu är ' + a + 'x = ' + (c - b) + '. x = ' + (c - b) + ' / ' + a + ' =', x)],
         task: numTask(x,
           'Vågen vid generatorns lucka måste balansera. Lös ekvationen: ' + eq + '. Vad är x?',
           balanceSvg(Xs(a).concat([W(b)]), [W(c)], 'Balansvåg: ' + eq),
@@ -259,6 +289,7 @@
     const eq = p + ' + ' + q + ' = ? + ' + r;
     return {
       sig: 'eq' + p + '_' + q + '_' + r,
+      kind: 'eq', steps: [S('Vänster sida: ' + p + ' + ' + q + ' =', p + q), S('? + ' + r + ' = ' + (p + q) + '. Då är ? =', ans)],
       task: numTask(ans,
         'Vilket tal ska stå på frågetecknets plats för att likheten ska stämma?   ' + eq,
         balanceSvg([W(p), W(q)], [X('?'), W(r)], 'Balansvåg: ' + eq),
@@ -304,6 +335,7 @@
       const ex = a + 'x + ' + b;
       return {
         sig: 'lin' + a + x + b,
+        kind: 'lin', model: model('delrad', { items: [{ top: a + 'x', bottom: a + ' · ' + x }, { top: String(b), bottom: String(b) }], result: '?', caption: 'Byt ut x mot ' + x + '. Räkna · före +.' }), steps: [S(a + ' · ' + x + ' =', a * x), S((a * x) + ' + ' + b + ' =', ans)],
         task: numTask(ans,
           'Labbets talmaskin räknar ut ' + ex + '. Vad kommer ut om x = ' + x + '?',
           machineSvg('x = ' + x, ex, 'Talmaskin: ' + ex + ' med x = ' + x),
@@ -326,6 +358,7 @@
       const ex = c + ' − ' + a + 'x';
       return {
         sig: 'sub' + a + x + c,
+        kind: 'esub', model: model('delrad', { op: '−', items: [{ top: String(c), bottom: String(c) }, { top: a + 'x', bottom: a + ' · ' + x }], result: '?', caption: 'Byt ut x mot ' + x + '. Räkna · före −.' }), steps: [S(a + ' · ' + x + ' =', a * x), S(c + ' − ' + (a * x) + ' =', ans)],
         task: numTask(ans,
           'Vad blir ' + ex + ' om x = ' + x + '?',
           machineSvg('x = ' + x, ex, 'Talmaskin: ' + ex + ' med x = ' + x),
@@ -348,6 +381,7 @@
       const ex = a + '(x + ' + b + ')';
       return {
         sig: 'par' + a + x + b,
+        kind: 'par', model: model('delrad', { op: '·', items: [{ top: String(a), bottom: String(a) }, { top: '(x + ' + b + ')', bottom: '(' + x + ' + ' + b + ')' }], result: '?', caption: 'Parentesen först.' }), steps: [S('Parentesen: ' + x + ' + ' + b + ' =', x + b), S(a + ' · ' + (x + b) + ' =', ans)],
         task: numTask(ans,
           'Vad blir ' + ex + ' om x = ' + x + '?',
           machineSvg('x = ' + x, ex, 'Talmaskin: ' + ex + ' med x = ' + x),
@@ -369,6 +403,7 @@
       const ex = a + 'x + ' + b;
       return {
         sig: 'story' + a + x + b,
+        kind: 'story', model: model('delrad', { items: [{ top: a + 'x', bottom: a + ' · ' + x + ' kr' }, { top: String(b), bottom: b + ' kr' }], result: '? kr', caption: 'x = priset för en patron = ' + x + ' kr' }), steps: [S(a + ' · ' + x + ' =', a * x), S((a * x) + ' + ' + b + ' =', ans)],
         task: numTask(ans,
           'En patron med spindelnät kostar x kr. Priset för ' + a + ' patroner plus ' + b + ' kr i frakt skrivs ' + ex + '. Vad blir priset om x = ' + x + '?',
           machineSvg('x = ' + x, ex, 'Prismaskin: ' + ex + ' med x = ' + x),
@@ -392,6 +427,7 @@
     const ex = 'a + ' + k + 'b';
     return {
       sig: 'two' + A + k + B,
+      kind: 'etwo', model: model('delrad', { items: [{ top: 'a', bottom: String(A) }, { top: k + 'b', bottom: k + ' · ' + B }], result: '?', caption: 'Byt ut a och b mot talen. Räkna · före +.' }), steps: [S(k + ' · ' + B + ' =', k * B), S(A + ' + ' + (k * B) + ' =', ans)],
       task: numTask(ans,
         'Vad blir ' + ex + ' om a = ' + A + ' och b = ' + B + '?',
         machineSvg('a = ' + A + ', b = ' + B, ex, 'Talmaskin: ' + ex + ' med a = ' + A + ' och b = ' + B),
@@ -468,6 +504,7 @@
       const word = d > 0 ? 'ökar' : 'minskar';
       return {
         sig: 'next' + s0 + '_' + d,
+        kind: 'next', model: model('tallinje', { min: Math.min(terms[0], ans) - 1, max: Math.max(terms[0], ans) + 1, jumps: terms.slice(1).map((v, i) => ({ from: terms[i], to: v, label: (d > 0 ? '+' : '−') + Math.abs(d) })).concat([{ from: last, to: ans, label: '?' }]), marks: terms.map((v) => ({ value: v })).concat([{ value: ans, label: '?', color: '#34d399' }]) }), steps: [S(terms[1] + ' − ' + terms[0] + ' =', d), S(last + (d > 0 ? ' + ' : ' − ') + Math.abs(d) + ' =', ans)],
         task: numTask(ans,
           'Låskoden på labbdörren följer ett mönster: ' + terms.join(', ') + ', … Vilket tal kommer härnäst?',
           sequenceSvg(items, 'Talföljd: ' + terms.join(', ') + ', ?'),
@@ -494,6 +531,7 @@
       const items = terms.map((v, i) => ({ kind: 'num', text: v, sub: 'nr ' + (i + 1) })).concat([{ kind: 'gap' }, { kind: 'q', sub: 'nr ' + n }]);
       return {
         sig: 'nth' + s0 + '_' + d + '_' + n,
+        kind: 'nth', model: model('stapelmodell', { parts: [{ value: Math.max(s0, (n - 1) * d / 4), label: 'start ' + s0 }, { value: (n - 1) * d, label: (n - 1) + ' hopp à ' + d, shade: true }], totalLabel: 'Tal nummer ' + n + ' = ?' }), steps: [S('Hur mycket ökar talet varje gång?', d), S('Hur många hopp från nr 1 till nr ' + n + '?', n - 1), S((n - 1) + ' · ' + d + ' =', (n - 1) * d), S(s0 + ' + ' + ((n - 1) * d) + ' =', ans)],
         task: numTask(ans,
           'Talföljden fortsätter med samma regel: ' + terms.join(', ') + ', … Vilket tal står på plats nummer ' + n + '?',
           sequenceSvg(items, 'Talföljd: ' + terms.join(', ') + ' … tal nummer ' + n),
@@ -518,6 +556,7 @@
       const ans = f(m);
       return {
         sig: 'tiles' + a + b + m,
+        kind: 'tiles', steps: [S('Hur många nya plattor kommer till varje gång?', a), S('Hur många gula plattor finns alltid?', b), S(a + ' · ' + m + ' =', a * m), S((a * m) + ' + ' + b + ' =', ans)],
         task: numTask(ans,
           'Spindelrobotarna bygger torn av plattor enligt ett mönster. Hur många plattor behövs till figur ' + m + '?',
           tilesSvg(a, b, 'Mönster med plattor: figur 1 till 3'),
@@ -546,6 +585,7 @@
     const word = r === 2 ? 'fördubblas' : 'tredubblas';
     return {
       sig: 'mult' + s0 + '_' + r,
+      kind: 'mult', steps: [S(terms[1] + ' / ' + terms[0] + ' =', r), S(last + ' · ' + r + ' =', ans)],
       task: numTask(ans,
         'En spindelrobot kopierar sig själv. Antalet robotar växer så här: ' + terms.join(', ') + ', … Hur många robotar blir det härnäst?',
         sequenceSvg(items, 'Talföljd: ' + terms.join(', ') + ', ?'),
@@ -738,6 +778,7 @@
     trace += 'Slutruta: ' + ans + '.';
     return {
       sig: 'fin' + startNo + start.d + k + n + turn + after.length,
+      kind: 'fin', steps: res.log.map((p, i) => S('Efter varv ' + (i + 1) + ': vilken ruta?', cellNo(p.r, p.c))).concat(res.afterLog.length ? [S('Efter loopen: vilken ruta?', ans)] : []),
       task: numTask(ans,
         'Spindel-drönaren startar på ruta ' + startNo + ' och tittar ' + DIR[start.d] + '. Den kör programmet: ' + programText(String(k), body, after) + '. På vilken ruta stannar drönaren?',
         gridSvg({ lasers: lasers, drone: start, target: null, code: programLines(String(k), body, after), label: 'Rutnät 6 gånger 6 med drönare på ruta ' + startNo }),
@@ -770,6 +811,7 @@
     ];
     return {
       sig: 'steps' + k + n + p + m,
+      kind: 'steps', steps: [S('Steg i ett varv:', per), S(k + ' varv · ' + per + ' steg =', k * per), S((k * per) + ' + ' + m + ' steg efter loopen =', ans)],
       task: numTask(ans,
         'Hur många steg går Spindel-drönaren totalt när den kör programmet? ' + programText(String(k), body, after) + '.',
         visual,
@@ -813,6 +855,7 @@
     ];
     return {
       sig: 'loop' + startNo + a + b + k,
+      kind: 'loop', steps: [S('Rutor åt höger på ett varv:', a), S('Rutor åt höger till stjärnan:', a * k), S((a * k) + ' / ' + a + ' =', k)],
       task: numTask(k,
         'Spindel-drönaren på ruta ' + startNo + ' tittar åt höger och ska nå stjärnan på ruta ' + tNo + ' utan att röra laserfälten. Programmet är: Upprepa ? gånger: [' + body.map(cmdText).join(', ') + ']. Hur många gånger måste loopen upprepas?',
         gridSvg({ lasers: lasers, drone: start, target: target, code: programLines('?', body, []), label: 'Rutnät med drönare på ruta ' + startNo + ' och mål på ruta ' + tNo }),

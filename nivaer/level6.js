@@ -9,6 +9,22 @@
   /* ---------- Hjälpfunktioner (lokala för modulen) ---------- */
   const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // --- Stödtrappa v2 ---
+  const model = (fn, o) => (window.SPIDER_MODELS && window.SPIDER_MODELS[fn]) ? window.SPIDER_MODELS[fn](o) : undefined;
+  const S = (label, answer) => ({ label: String(label).replace(/(\d)\.(\d)/g, '$1,$2'), answer: String(answer) });
+  const kindOf = (o) => o.kind || String(o.sig).replace(/[\d_.\-].*$/, '');
+  function exampleOf(t) {
+    if (!window.SPIDER_MODELS) return undefined;
+    const h = Array.isArray(t.hints) ? t.hints : [];
+    return window.SPIDER_MODELS.exempel({
+      title: 'Liknande exempel (andra tal)',
+      task: t.prompt,
+      model: t.visualHtml ? '<div style="max-width:300px;margin:4px auto">' + t.visualHtml + '</div>' : '',
+      steps: h.slice(1),
+      answer: t.correctAnswer + (t.unit ? ' ' + t.unit : '')
+    });
+  }
   const shuffle = (arr) => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -46,7 +62,17 @@
       let out = build();
       for (let i = 0; i < 15 && out.sig === lastSig; i++) out = build();
       lastSig = out.sig;
-      return out.task;
+      const task = out.task;
+      if (out.steps && !task.steps) task.steps = out.steps;
+      if (out.model && !task.modelStep) task.modelStep = out.model;
+      if (!task.workedExample) {
+        const k = kindOf(out);
+        for (let i = 0; i < 150; i++) {
+          const o = build();
+          if (o.sig !== out.sig && kindOf(o) === k) { task.workedExample = exampleOf(o.task); break; }
+        }
+      }
+      return task;
     };
   }
 
@@ -125,6 +151,7 @@
         const it2 = pick(['en nätpatron-laddare', 'ett par handskar', 'en kommunikator']);
         return {
           sig: 'wallet' + W + p1 + p2 + pct,
+          steps: [S('Rabatt: ' + pct + ' % av ' + p2 + ' =', d), S('Nytt pris: ' + p2 + ' − ' + d + ' =', n2), S('Totalt: ' + p1 + ' + ' + n2 + ' =', spent), S('Kvar: ' + W + ' − ' + spent + ' =', ans)],
           task: numTask(ans,
             'Du har ' + W + ' kr för att köpa utrustning till räddningen. ' + it1 + ' kostar ' + p1 + ' kr. ' + it2.charAt(0).toUpperCase() + it2.slice(1) + ' kostar ' + p2 + ' kr, men har ' + pct + ' % rabatt. Du köper båda. Hur mycket pengar har du kvar?',
             tagsSvg([{ name: it1.replace(/^(En|Ett) /, ''), price: p1 + ' kr' }, { name: it2.replace(/^(en|ett) /, ''), price: p2 + ' kr', badge: '−' + pct + '%' }], 'Plånbok: ' + W + ' kr'),
@@ -158,6 +185,7 @@
     const d = sum * pct / 100, ans = sum - d;
     return {
       sig: 'tickets' + A + B + na + nb + pct,
+      steps: [S('Vuxna: ' + na + ' · ' + A + ' =', na * A), S('Barn: ' + nb + ' · ' + B + ' =', nb * B), S('Summa: ' + (na * A) + ' + ' + (nb * B) + ' =', sum), S('Rabatt: ' + pct + ' % av ' + sum + ' =', d), S(sum + ' − ' + d + ' =', ans)],
       task: numTask(ans,
         'Oscorps utställning: en vuxenbiljett kostar ' + A + ' kr och en barnbiljett ' + B + ' kr. ' + na + ' vuxna och ' + nb + ' barn går tillsammans och får ' + pct + ' % rabatt på hela summan. Hur mycket betalar de?',
         tagsSvg([{ name: 'Vuxen', price: A + ' kr' }, { name: 'Barn', price: B + ' kr' }], na + ' vuxna + ' + nb + ' barn · −' + pct + ' % på allt'),
@@ -204,6 +232,7 @@
       const c = 5 * rnd(2, 12), area = a * b, ans = area * c, per = 2 * (a + b);
       return {
         sig: 'roof' + a + b + c,
+        steps: [S('Area: ' + a + ' · ' + b + ' =', area), S('Kostnad: ' + area + ' · ' + c + ' =', ans)],
         task: numTask(ans,
           'Taket på Oscorps labb är en rektangel som är ' + a + ' m lång och ' + b + ' m bred. Hela taket ska täckas med solpaneler som kostar ' + c + ' kr per kvadratmeter. Vad kostar solpanelerna?',
           roomSvg(a, b, 0, 'Rektangulärt tak ' + a + ' gånger ' + b + ' meter'),
@@ -229,6 +258,7 @@
     const area = a * b, hole = hsz * hsz, rest = area - hole, ans = rest * c;
     return {
       sig: 'floor' + a + b + hsz + c,
+      steps: [S('Golv: ' + a + ' · ' + b + ' =', area), S('Lucka: ' + hsz + ' · ' + hsz + ' =', hole), S('Kvar: ' + area + ' − ' + hole + ' =', rest), S(rest + ' · ' + c + ' =', ans)],
       task: numTask(ans,
         'Golvet i kontrollrummet är ' + a + ' m långt och ' + b + ' m brett. Mitt på golvet finns en kvadratisk lucka som är ' + hsz + ' m × ' + hsz + ' m. Luckan ska inte täckas. Resten av golvet ska täckas med skyddsplattor för ' + c + ' kr per kvadratmeter. Vad kostar plattorna?',
         roomSvg(a, b, hsz, 'Golv ' + a + ' gånger ' + b + ' meter med lucka ' + hsz + ' gånger ' + hsz + ' meter'),
@@ -277,6 +307,7 @@
       const D = sKm * k, ans = m * k + p;
       return {
         sig: 'swing' + sKm + m + k + p,
+        steps: [S('Delsträckor: ' + D + ' / ' + sKm + ' =', k), S('Svingtid: ' + k + ' · ' + m + ' =', m * k), S('Med pausen: ' + (m * k) + ' + ' + p + ' =', ans)],
         task: numTask(ans,
           'Spider-Man svingar ' + sKm + ' km på ' + m + ' minuter. Till Oscorp Tower är det ' + D + ' km. På vägen stannar han ' + p + ' minuter för att hjälpa en polisbil. Hur många minuter tar hela resan?',
           timelineSvg(k, sKm + ' km', 'paus', 'Tidslinje för resan'),
@@ -302,6 +333,7 @@
     const timeTxt = h + ' timm' + (h === 1 ? 'e' : 'ar') + ' och 30 minuter';
     return {
       sig: 'quarter' + s + h,
+      steps: [S('Kvartar på ' + h + ' ' + (h === 1 ? 'timme' : 'timmar') + ': ' + h + ' · 4 =', h * 4), S('Plus 30 min (2 kvartar): ' + (h * 4) + ' + 2 =', quarters), S(quarters + ' · ' + s + ' =', ans)],
       task: numTask(ans,
         'Spider-Man svingar ' + s + ' km varje kvart. Han svingar utan paus i ' + timeTxt + '. Hur många km svingar han?',
         '',
@@ -342,6 +374,7 @@
       ]);
       return {
         sig: 'elev' + r + f1 + f2 + F,
+        steps: [S('Behövs antalet fönster? (ja/nej)', 'nej'), S('Våningar hissen åker: ' + f2 + ' − ' + f1 + ' =', n), S(n + ' · ' + r + ' =', ans)],
         task: numTask(ans,
           'Oscorp Tower har ' + F + ' våningar och ' + Wn + ' fönster. Hissen åker 1 våning på ' + r + ' sekunder. Peter kliver in i hissen på våning ' + f1 + ' och ska upp till våning ' + f2 + '. Hur många sekunder tar hissresan?',
           factsSvg('FAKTA – STRYK DET SOM INTE BEHÖVS', facts),
@@ -374,6 +407,7 @@
       ]);
       return {
         sig: 'cats' + k + h + B + N + T,
+        steps: [S('Behövs temperaturen? (ja/nej)', 'nej'), S('Katter: ' + k + ' · ' + h + ' =', cats), S(cats + ' · ' + B + ' =', ans)],
         task: numTask(ans,
           'På vägen till Oscorp räddar Spider-Man ' + k + ' katter i timmen i ' + h + ' timmar. Han har ' + N + ' nätpatroner med sig och det är ' + T + ' grader varmt. För varje räddad katt får djurhemmet ' + B + ' kr. Hur många kronor får djurhemmet?',
           factsSvg('FAKTA – STRYK DET SOM INTE BEHÖVS', facts),
@@ -407,6 +441,7 @@
     ]);
     return {
       sig: 'bus' + P + off + on,
+      steps: [S('Behövs bussens längd? (ja/nej)', 'nej'), S(P + ' − ' + off + ' =', P - off), S((P - off) + ' + ' + on + ' =', ans)],
       task: numTask(ans,
         'Buss nummer ' + line + ' är ' + len + ' meter lång och kör mot Oscorp Tower med ' + P + ' passagerare. Vid en hållplats kliver ' + off + ' personer av och ' + on + ' personer på. Hur många passagerare finns i bussen nu?',
         factsSvg('FAKTA – STRYK DET SOM INTE BEHÖVS', facts),

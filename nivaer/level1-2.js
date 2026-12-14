@@ -61,7 +61,7 @@
                         const wrongLeftToRight = (a + b) * c;
                         return {
                             prompt: `Knäck säkerhetskoden! Beräkna värdet av: ${a} + ${b} · ${c}`,
-                            visualHtml: `<div class="font-comic text-4xl text-amber-300 tracking-wider py-2">${a} + ${b} · ${c} = ?</div>`,
+                            visualHtml: `<div class="font-math text-4xl text-amber-300 tracking-wider py-2">${a} + ${b} · ${c} = ?</div>`,
                             inputType: 'number',
                             choices: null,
                             correctAnswer: String(ans),
@@ -143,7 +143,7 @@
                             prompt: askPercent
                                 ? `Generatorn har laddat ${item.frac} av sin energi. Hur många PROCENT motsvarar bråket ${item.frac}?`
                                 : `Skriv bråket ${item.frac} i DECIMALFORM för att låsa upp kretsen.`,
-                            visualHtml: `<div class="font-comic text-4xl text-cyan-300 py-2">${item.frac} = ? ${askPercent ? '%' : '(decimalform)'}</div>`,
+                            visualHtml: `<div class="font-math text-4xl text-cyan-300 py-2">${item.frac} = ? ${askPercent ? '%' : '(decimalform)'}</div>`,
                             inputType: 'number',
                             choices: null,
                             correctAnswer: askPercent ? item.pct : item.dec,
@@ -178,7 +178,7 @@
                         const bStr = b.toFixed(2).replace('.', ',');
                         return {
                             prompt: `Två energikablar har spänningen ${aStr} volt och ${bStr} volt. Vad blir den sammanlagda spänningen?`,
-                            visualHtml: `<div class="font-comic text-3xl text-amber-300 py-2">${aStr} + ${bStr} = ?</div>`,
+                            visualHtml: `<div class="font-math text-3xl text-amber-300 py-2">${aStr} + ${bStr} = ?</div>`,
                             inputType: 'number',
                             choices: null,
                             correctAnswer: String(ans),
@@ -215,6 +215,7 @@
                         const toAdditive = (n) => { let r = ''; for (const [v, s] of [[100, 'C'], [50, 'L'], [10, 'X'], [5, 'V'], [1, 'I']]) { while (n >= v) { r += s; n -= v; } } return r; };
                         const naiveSum = (r) => r.split('').reduce((s, ch) => s + VAL[ch], 0);
                         const parts = (n) => { const out = []; for (const [v, s] of TOK) { while (n >= v) { out.push(s + ' (' + v + ')'); n -= v; } } return out.join(' + '); };
+                        const toks = (n) => { const out = []; for (const [v, s] of TOK) { while (n >= v) { out.push([s, v]); n -= v; } } return out; };
                         let n, r, guard = 0;
                         const wantSub = Math.random() < 0.75;
                         do { n = randInt(11, 99); r = toRoman(n); guard++; } while (guard < 200 && wantSub !== /IV|IX|XL|XC/.test(r));
@@ -223,7 +224,7 @@
                             const wrong = naiveSum(r);
                             return {
                                 prompt: `En hemlig skylt på Times Square visar den romerska koden "${r}". Vilket vanligt tal motsvarar det?`,
-                                visualHtml: `<div class="font-comic text-5xl text-amber-300 tracking-widest py-2">${r}</div>`,
+                                visualHtml: `<div class="font-math text-5xl text-amber-300 tracking-widest py-2">${r}</div>`,
                                 inputType: 'number',
                                 choices: null,
                                 correctAnswer: String(n),
@@ -233,6 +234,9 @@
                                     'Läs från vänster. Står en mindre bokstav FÖRE en större ska du subtrahera den.',
                                     `Uträkning: ${parts(n)} = ${n}.`
                                 ],
+                                modelStep: model('delrad', { items: toks(n).map(([sy, v]) => ({ top: sy, bottom: String(v) })), result: '?', caption: 'I = 1   V = 5   X = 10   L = 50   C = 100' }),
+                                workedExample: (() => { let n2; do { n2 = randInt(11, 99); } while (n2 === n || !/IV|IX|XL|XC/.test(toRoman(n2))); const tk = toks(n2); return model('exempel', { task: `Vilket tal är ${toRoman(n2)}?`, model: model('delrad', { items: tk.map(([sy, v]) => ({ top: sy, bottom: String(v) })), result: n2 }), steps: [`Dela upp: ${tk.map(x => x[0]).join(' | ')}`, `Skriv värdet under varje del.`, `${tk.map(x => x[1]).join(' + ')} = ${n2}`], answer: n2 }); })(),
+                                steps: (() => { const te = Math.floor(n / 10) * 10, on = n % 10; const st = [{ label: `Vilket tal är ${toRoman(te)}?`, answer: String(te) }]; if (on) { st.push({ label: `Vilket tal är ${toRoman(on)}?`, answer: String(on) }); st.push({ label: `${te} + ${on} =`, answer: String(n) }); } return st; })(),
                                 detectMisconception(userAnswer) {
                                     const v = parseFloat(String(userAnswer).replace(',', '.'));
                                     if (wrong !== n && v === wrong) return 'Adderade alla romerska tecken i stället för att subtrahera när ett mindre tecken står före ett större.';
@@ -243,7 +247,7 @@
                         const additive = toAdditive(n);
                         return {
                             prompt: `Doc Ock vill ha koden ${n} skriven med romerska siffror. Skriv talet med romerska siffror.`,
-                            visualHtml: `<div class="font-comic text-5xl text-cyan-300 tracking-widest py-2">${n} = ?</div>`,
+                            visualHtml: `<div class="font-math text-5xl text-cyan-300 tracking-widest py-2">${n} = ?</div>`,
                             inputType: 'text',
                             choices: null,
                             correctAnswer: r,
@@ -253,8 +257,12 @@
                                 `${Math.floor(n / 10) * 10} + ${n % 10}. Kom ihåg: 4 = IV, 9 = IX, 40 = XL, 90 = XC.`,
                                 `${parts(n)} → ${r}.`
                             ],
+                            modelStep: model('delrad', { items: [{ top: '?', bottom: String(Math.floor(n / 10) * 10), unknown: true }].concat(n % 10 ? [{ top: '?', bottom: String(n % 10), unknown: true }] : []), caption: '4 = IV   9 = IX   40 = XL   90 = XC   (aldrig fyra lika i rad)' }),
+                            workedExample: (() => { let n2; do { n2 = randInt(11, 99); } while (n2 === n || !/IV|IX|XL|XC/.test(toRoman(n2))); const te = Math.floor(n2 / 10) * 10, on = n2 % 10; return model('exempel', { task: `Skriv ${n2} med romerska siffror.`, model: model('delrad', { items: [{ top: toRoman(te), bottom: String(te) }].concat(on ? [{ top: toRoman(on), bottom: String(on) }] : []), result: toRoman(n2) }), steps: [`Dela upp: ${te}${on ? ' + ' + on : ''}`, `${te} = ${toRoman(te)}${on ? ' och ' + on + ' = ' + toRoman(on) : ''}`, `Skriv ihop: ${toRoman(n2)}`], answer: toRoman(n2) }); })(),
+                            steps: (() => { const te = Math.floor(n / 10) * 10, on = n % 10; const st = [{ label: `${te} med romerska siffror =`, answer: toRoman(te) }]; if (on) { st.push({ label: `${on} med romerska siffror =`, answer: toRoman(on) }); st.push({ label: 'Skriv ihop dem =', answer: r }); } return st; })(),
                             detectMisconception(userAnswer) {
                                 const u = String(userAnswer || '').trim().toUpperCase().replace(/\s+/g, '');
+                                if (u === r) return null;
                                 if (additive !== r && u === additive) return 'Skrev samma tecken fyra gånger (t.ex. IIII eller XXXX) i stället för att använda subtraktion (IV, XL).';
                                 if (/^[IVXLC]+$/.test(u) && u.split('').reverse().join('') === r) return 'Vände på ordningen – den mindre siffran ska stå före den större bara när man subtraherar.';
                                 return null;
@@ -335,6 +343,7 @@
                             steps: askArea ? [{ label: 'Hur många rutor har en rad?', answer: String(b) }, { label: 'Hur många rader finns det?', answer: String(h) }, { label: `${b} · ${h} =`, answer: String(area) }] : [{ label: `En lång och en kort sida: ${b} + ${h} =`, answer: String(b + h) }, { label: `Två av varje: ${b + h} · 2 =`, answer: String(perim) }],
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
+                                if (n === (askArea ? area : perim)) return null;
                                 if (askArea && n === perim) return 'Förväxlade area med omkrets på rektangel.';
                                 if (!askArea && n === area) return 'Förväxlade omkrets med area på rektangel.';
                                 if (!askArea && n === b + h) return 'Lade bara ihop två sidor istället för alla fyra vid omkrets.';
@@ -370,6 +379,9 @@
                                 `Multiplicera först basen (${b}) med höjden (${h}), och dela sedan svaret med 2.`,
                                 `Steg 1: ${b} · ${h} = ${full}. Steg 2: ${full} / 2 = ${ans} m².`
                             ],
+                            modelStep: model('triangelrekt', { b, h, unit: 'm' }),
+                            workedExample: (() => { const b2 = randInt(2, 7) * 2, h2 = randInt(3, 9); return model('exempel', { task: `Triangel med basen ${b2} m och höjden ${h2} m.`, steps: [`Rektangeln: ${b2} · ${h2} = ${b2 * h2} m²`, `Triangeln är hälften: ${b2 * h2} / 2 = ${b2 * h2 / 2} m²`], answer: `${b2 * h2 / 2} m²` }); })(),
+                            steps: [{ label: `Hela rektangeln: ${b} · ${h} =`, answer: String(full) }, { label: `Hälften: ${full} / 2 =`, answer: String(ans) }],
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (n === full) return 'Glömde att dividera med 2 vid beräkning av triangelns area.';
@@ -417,6 +429,9 @@
                                 'Spetsig < 90°, Rät = 90°, Trubbig är mellan 90° och 180°, Rak = 180°.',
                                 `Eftersom vinkeln är ${t.deg}° är det en ${t.label}.`
                             ],
+                            modelStep: model('vinkelref', { deg: t.deg }),
+                            workedExample: (() => { const o2 = pick(types.filter(x => x.label !== t.label)); const cmp = o2.deg < 90 ? 'mindre än' : o2.deg === 90 ? 'lika med' : 'större än'; return model('exempel', { task: `En vinkel är ${o2.deg}°. Vad kallas den?`, model: model('vinkelref', { deg: o2.deg }), steps: [`Jämför med den räta vinkeln (90°).`, `${o2.deg}° är ${cmp} 90°${o2.deg > 90 ? (o2.deg === 180 ? ' och är en rak linje (180°)' : ' men mindre än 180°') : ''}.`], answer: o2.label }); })(),
+                            steps: [{ label: 'Hur många grader är en rät vinkel?', answer: '90' }, { label: `Är ${t.deg}° mindre, lika eller större än 90°? (skriv ett ord)`, answer: t.deg < 90 ? 'mindre' : t.deg === 90 ? 'lika' : 'större' }, { label: 'Vilken sorts vinkel? (spetsig, rät, trubbig eller rak)', answer: t.label.split(' ')[0].toLowerCase() }],
                             detectMisconception(userAnswer) {
                                 if (userAnswer && userAnswer !== t.label) return `Förväxlade ${t.label} (${t.deg}°) med ${userAnswer}.`;
                                 return null;
@@ -439,7 +454,10 @@
                                     ans, unit: 'cm', wrong10: m * 10,
                                     h1: 'Hur många centimeter går det på 1 meter?',
                                     h2: '1 m = 100 cm. Multiplicera meterantalet med 100.',
-                                    h3: `${String(m).replace('.', ',')} · 100 = ${ans} cm.`
+                                    h3: `${String(m).replace('.', ',')} · 100 = ${ans} cm.`,
+                                    model: model('enhetstrappa', { units: [{ u: 'm' }, { u: 'dm', f: 10 }, { u: 'cm', f: 10 }], from: 'm', to: 'cm' }),
+                                    ex: (() => { const m2 = randInt(2, 9) + 0.5; return model('exempel', { task: `${sv(m2)} m = ? cm`, steps: ['1 m = 100 cm (två steg ned i trappan: · 10 · 10)', `${sv(m2)} · 100 = ${m2 * 100}`], answer: `${m2 * 100} cm` }); })(),
+                                    steps: [{ label: '1 m = ? cm', answer: '100' }, { label: `${String(m).replace('.', ',')} · 100 =`, answer: String(ans) }]
                                 };
                             },
                             () => {
@@ -450,7 +468,10 @@
                                     ans, unit: 'g', wrong10: kg * 100,
                                     h1: 'Kilo betyder tusen! Hur många gram går på 1 kg?',
                                     h2: '1 kg = 1000 g. Multiplicera med 1000.',
-                                    h3: `${String(kg).replace('.', ',')} · 1000 = ${ans} g.`
+                                    h3: `${String(kg).replace('.', ',')} · 1000 = ${ans} g.`,
+                                    model: model('enhetstrappa', { units: [{ u: 'kg' }, { u: 'hg', f: 10 }, { u: 'g', f: 100 }], from: 'kg', to: 'g' }),
+                                    ex: (() => { const k2 = randInt(1, 5) + 0.5; return model('exempel', { task: `${sv(k2)} kg = ? g`, steps: ['1 kg = 1000 g (kilo betyder tusen)', `${sv(k2)} · 1000 = ${k2 * 1000}`], answer: `${k2 * 1000} g` }); })(),
+                                    steps: [{ label: '1 kg = ? g', answer: '1000' }, { label: `${String(kg).replace('.', ',')} · 1000 =`, answer: String(ans) }]
                                 };
                             },
                             () => {
@@ -461,7 +482,10 @@
                                     ans, unit: 'l', wrong10: dl / 100,
                                     h1: 'Det går 10 deciliter (dl) på 1 liter.',
                                     h2: `Dividera ${dl} med 10.`,
-                                    h3: `${dl} / 10 = ${String(ans).replace('.', ',')} liter.`
+                                    h3: `${dl} / 10 = ${String(ans).replace('.', ',')} liter.`,
+                                    model: model('enhetstrappa', { units: [{ u: 'l' }, { u: 'dl', f: 10 }, { u: 'cl', f: 10 }], from: 'dl', to: 'l' }),
+                                    ex: (() => { const d2 = randInt(2, 7) * 10 + 5; return model('exempel', { task: `${d2} dl = ? liter`, steps: ['10 dl = 1 liter (ett steg upp i trappan: / 10)', `${d2} / 10 = ${sv(d2 / 10)}`], answer: `${sv(d2 / 10)} liter` }); })(),
+                                    steps: [{ label: 'Hur många dl är 1 liter?', answer: '10' }, { label: `${dl} / 10 =`, answer: String(ans) }]
                                 };
                             }
                         ];
@@ -474,6 +498,7 @@
                             correctAnswer: String(t.ans),
                             unit: t.unit,
                             hints: [t.h1, t.h2, t.h3],
+                            modelStep: t.model, workedExample: t.ex, steps: t.steps,
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (Math.abs(n - t.wrong10) < 0.01) return 'Räknade fel med en tiopotens vid enhetsbyte (t.ex. 10 istället för 100).';
@@ -493,7 +518,7 @@
                         const ansMeters = (cm * scale) / 100;
                         return {
                             prompt: `På Peters ritning över Midtown (i skala 1:${scale}) är avståndet mellan två torn ${cm} cm. Hur många METER är det i verkligheten?`,
-                            visualHtml: `<div class="font-comic text-3xl text-cyan-300 py-2">Skala 1 : ${scale}  •  Karta: ${cm} cm</div>`,
+                            visualHtml: `<div class="font-math text-3xl text-cyan-300 py-2">Skala 1 : ${scale}  •  Karta: ${cm} cm</div>`,
                             inputType: 'number',
                             choices: null,
                             correctAnswer: String(ansMeters),
@@ -503,6 +528,9 @@
                                 `Multiplicera ${cm} cm med ${scale / 100} meter.`,
                                 `${cm} · ${scale / 100} = ${ansMeters} meter.`
                             ],
+                            modelStep: model('stapelmodell', { parts: Array.from({ length: cm }, () => ({ value: 1, label: `${scale / 100} m` })), equal: true, totalLabel: 'Verkligheten = ? m', caption: `Ritningen: ${cm} rutor à 1 cm. Varje cm är ${scale / 100} m på riktigt.` }),
+                            workedExample: (() => { const c2 = randInt(3, 9), s2 = pick([100, 200]); return model('exempel', { task: `Skala 1:${s2}. På ritningen: ${c2} cm. Hur långt i verkligheten?`, steps: [`1 cm på ritningen = ${s2} cm = ${s2 / 100} m`, `${c2} · ${s2 / 100} = ${c2 * s2 / 100}`], answer: `${c2 * s2 / 100} m` }); })(),
+                            steps: [{ label: '1 cm på ritningen = ? m i verkligheten', answer: String(scale / 100) }, { label: `${cm} · ${scale / 100} =`, answer: String(ansMeters) }],
                             detectMisconception(userAnswer) {
                                 const n = parseFloat(String(userAnswer).replace(',', '.'));
                                 if (n === cm * scale) return 'Angav svaret i centimeter istället för att omvandla till meter vid skalberäkning.';

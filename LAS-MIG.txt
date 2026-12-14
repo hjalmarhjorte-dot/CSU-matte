@@ -12,6 +12,58 @@ Lägga upp som webblänk (GitHub Pages, gratis)
   Uppdatera spelet: ladda upp de nya filerna på samma sätt (de ersätter de gamla).
   Elevernas framsteg ligger kvar i deras webbläsare även när spelet uppdateras.
 
+Kampanjen – 12 distrikt i 3 säsonger (140 delmoment)
+  Säsong 1: Times Square, Midtown, Chinatown, Central Park Lab
+  Säsong 2: Brooklyn Bridge, Empire State, Hamnen, Daily Bugle
+  Säsong 3: Wall Street (decimaltal & procent), Queens (omkrets, area & skala),
+            Coney Island (proportionalitet, grafer & koordinater), Oscorp Tower (problemlösning – finalen)
+  Säsong 3 har 31 nya delmoment. Decimal- och procentdelmoment från Times Square och Coney Island ligger nu
+  på Wall Street, och rektangel, triangel och skala från Empire State ligger nu i Queens.
+
+Komplett enligt utvecklingsplanen (nytt)
+  📚 140 delmoment i 12 distrikt. 22 nya: egyptiska siffror, uppskatta, tal nummer n, figurmönster,
+     tvåstegsekvationer, pröva lösningen, följa en algoritm, blandad form, punkt/linje/sträcka/stråle,
+     parallella och vinkelräta linjer, utvikta kroppar (nät), spegla i rutnät, rätblockets volym, tidtabeller,
+     äldre mått, simulera försök, chans och risk, rita eget diagram, räkna med decimaltal, prefix,
+     graf från tabell och "vilken fråga passar uträkningen?". 15 nya begreppskort (112 totalt).
+  📘 Kursplanen ligger i en egen fil (kursplan-lgr22.js). Alla 140 delmoment hör till en av Lgr22:s 24 punkter.
+     Lärarvyn visar täckningen per punkt (🟢🟡🔴), även för hela klassen. Inför 2028 läggs en ny fil till och väljs i lärarvyn.
+  🧠 Resonemang i alla distrikt: ungefär var femte uppgift på nivå 2–3 blir "Vem har rätt?" eller "Hitta felet"
+     (högst 2 per pass). Byggs av de vanliga felen i varje delmoment. Resultatet syns i lärarvyn och rapporten.
+  ✋ Interaktiva modeller: eleven svarar genom att dra, klicka eller måla – tallinje, hundraruta/rutnät, pizza (bråk),
+     klocka med visare, gradskiva, spegling i rutnät, koordinatsystem, mätglas och stapeldiagram. 14 delmoment
+     använder dem (ca 4 av 10 uppgifter). Stenciler får aldrig interaktiva uppgifter.
+  👹 Varje boss har en egen sköld-mekanik: tallinjebron, uppställningen, skölden ruta för ruta, balansvågen,
+     dela skölden i bråkdelar, rikta lasern, fyll tankarna, förutsäg landningen, rabattammunition, bygg plattformen,
+     koordinatjakten. Finalen mot Doctor Octopus har tre faser.
+  💬 Sidouppdrag: två invånare på varje torg behöver hjälp med vardagsproblem (+12 🪙 en gång per dag och invånare).
+  🏆 Veckans utmaning (knappen Veckans): tre kluriga uppgifter, samma för alla i klassen hela veckan.
+     Klarar man alla tre får man veckans sällsynta kort och +40 🪙.
+  🎦 Genomgångsläge (Lärarvyn → Genomgångsläge): visa Lär dig-kortet, en ny uppgift, modellen, ledtrådarna
+     en i taget och svaret på projektorn. Interaktiva modeller kan styras på tavlan.
+  🔎 Granskningsläget visar interaktiva uppgifter med sin modell och läsbarheten (LIX) för varje uppgift.
+     Medel-LIX för alla uppgiftstexter är 22,5 (mål under 35).
+
+Grunderna från lågstadiet
+  🕷️ Spindelsinne-testet (bas-screening): startar automatiskt första gången eleven trycker Spela.
+     12 områden från åk 1–3 (talsorter, jämföra, tiokompisar, plus/minus inom 20 och 100, dubbelt/hälften,
+     gånger, dela lika, klockan, pengar, enkla bråk, talmönster). Ca 24 uppgifter, 10–15 minuter.
+     Varje område: en uppgift på nivå 2. Rätt → nivå 3, fel → nivå 1.
+     Säker = rätt på nivå 2 och 3. På väg = rätt på nivå 1 eller 2. Lucka = fel även på nivå 1.
+     Eleven ser inte rätt/fel under testet och kan trycka "Vet inte". ✕ pausar – testet sparas.
+     Klart = +50 🪙 och full nätvätska. 10 av 12 säkra = nya delmoment i distrikten startar på nivå 2.
+  🎓 Spindelakademin (knappen Akademi eller tangent U): träning i alla 12 områdena med konkreta modeller
+     (tallinje, positionstabell, stapelmodell, rutnät, pizza, klocka, mynt). På nivå 1 syns modellen direkt.
+     4 rätt i rad utan ledtråd = området sitter (+15 🪙). Siffran på knappen = öppna luckor.
+  ↪️ Förkunskapslänkar: kör eleven fast två gånger på samma delmoment (behövde lösningen eller svarade fel
+     två gånger) skickas hen till rätt grundområde i 3 uppgifter och sedan tillbaka till distriktet.
+  🔀 Luckor blandas in i generatorn (1–2 grunduppgifter per pass) tills de sitter.
+  🎯 Träffsäkerhetsstyrning: spelet siktar på 75–85 % rätt. Under 60 % de senaste 10 uppgifterna = lättare nivå,
+     över 92 % = svårare. Tre fel i rad = uppmuntran och två lite lättare uppgifter.
+  👩‍🏫 Lärarvyn: screeningresultat per område (de 3 senaste screeningarna bredvid varandra = före/efter),
+     läget nu, fel i senaste screeningen, förkunskapslänkar och träffsäkerhet. Knappar: "📋 Ny screening"
+     (eleven gör testet igen nästa gång) och "⏭️ Hoppa över screening". Klassöversikten visar grundluckor per område.
+
 Framsteg och säkerhetskopia
   Framstegen sparas automatiskt i webbläsaren på elevens dator.
   Under "💾 Mina framsteg" kan eleven spara en säkerhetskopia (fil) och läsa in den igen.
@@ -24,3 +76,37 @@ Lärarvy
 Klassöversikt
   Lärarvy → 👥 Klassöversikt → 📂 Välj elevfiler. Markera alla filer på en gång.
   Översikten sparas på din dator och uppdateras när du läser in nyare filer.
+
+Säsong 1 (distrikt 1–4: Times Square, Midtown, Chinatown, Central Park Lab)
+  🔁 Dagens repetition: knappen i HUD visar hur många delmoment som behöver repeteras.
+  🥋 Web-Dojo (tangent J): snabbträning mot elevens eget rekord. Tidtagningen kan stängas av
+     med en lärarkod (Lärarvy → 🔓 Upplåsning → "Stäng av blixtläget").
+  👹 Bossar: när ett distrikt är klart dyker en boss upp på kartan. Striden sker i realtid på torget:
+     skjut nät, undvik klot, hoppa över chockvågor. Vid 66 % och 33 % sätter bossen upp en sköld –
+     den krossas bara av en nätbomb som laddas med 3 matteuppgifter (distriktet + repetition).
+     Tar hjärtana slut börjar fasen om. Inget eleven tjänat kan förloras.
+  🕷️ Rang och XP: 50 ranger. 🔥 Daglig serie: helger räknas inte, en frysdag per vecka.
+  🕸️ Nätvätska: fylls BARA genom matte (rätt utan hjälp +12, med hjälp +8, efter lösning +4,
+     Dojo +1 per rätt). Klick/X skjuter nät (2), G drar spelaren upp på taket man siktar på (5).
+     ⚡ FYLL PÅ (tangent L, eller den orange knappen mitt på skärmen när vätskan är slut) = 3 snabba uppgifter från distriktet. 🤖 Doc Ocks drönare skjuts ned för 🪙 mynt.
+     Drönarna är ofarliga – eleven kan aldrig förlora något hen tjänat ihop.
+  🛍️ Spindelbutiken (tangent K): mynten köper dräkter (syns på handen och ändrar nätets färg)
+     och prylar (radar, fjäderskor, turbo, snabb-dragare, nätmagnet, extra hjärta, dubbelskott).
+     Prylar kan slås av och på. Köpt är köpt för alltid.
+  🕳️ Hemligt uppdrag (lila ring på torget i varje distrikt): Doc Ocks labb med kodlås (2 matteuppgifter
+     per dörr, 2 dörrar), laserstrålar, kameradrönare man skjuter ned, strömförande golv med pelarhopp
+     och ett valv (+30 🪙 första gången, +10 sedan). Kan spelas om hur många gånger som helst.
+  🚐 Biljakt (polisradion på torget): Doc Ocks skåpbil kör runt kvarteret i 75 s. 8 nätträffar stoppar den,
+     bakdörrens lås = 2 matteuppgifter. +20 🪙 första gången, +8 sedan. Kommer bilen undan händer inget.
+  🦹 Doc Ocks gäng: 5 hejdukar vid torgets kant kastar lila energiklot när man kommer nära. Undvik dem (spring/hoppa),
+     skjut ned kloten eller spinn in hejdukarna (3 nätträffar, +3 🪙, hela gänget +15). 5 hjärtan – tar de slut
+     hamnar man vid starten, men inspunna hejdukar sitter kvar och inget förloras.
+  🔫 Vapen låses upp med LÖSTA UPPGIFTER (inte mynt): 🕸️ Nätpistol (start), 🏹 Nätbåge (100), 🔫 Automatnät (200),
+     🔥 Eldkastare (350), ⚡ Blixtkanon (500). Byt med 1–5, mushjulet eller vapenknappen i rutan uppe till vänster.
+     Starkare vapen drar mer nätvätska – mer matte. Butiken (K) har en flik "Vapen" med hur långt kvar det är.
+  💻 Kodverkstaden (knappen Kod eller tangent P): blockprogrammering på rutnät (Lgr22: algoritmer och programmering
+     i visuella programmeringsmiljöer). 16 banor i 4 kapitel – Sekvenser, Loopar, Loopar i loopar, Hitta buggen –
+     och oändligt med slumpbanor. Varje ny bana = 1 löst uppgift (räknas mot vapnen). Syns i Lärarvyn.
+  🔫 Lärarvyn har knappen "Testa vapen" som låser upp alla vapen tills sidan laddas om (elevens framsteg ändras inte).
+  🖱️ Mus: muspekaren låses när man klickar i spelet (musen styr blicken, klick = skjut, högerklick = nätdrag).
+     Esc visar muspekaren igen. På surfplatta styr man som förut med fingrarna.

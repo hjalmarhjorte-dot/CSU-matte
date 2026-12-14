@@ -9,6 +9,22 @@
   /* ---------- Hjälpfunktioner (lokala för modulen) ---------- */
   const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // --- Stödtrappa v2 ---
+  const model = (fn, o) => (window.SPIDER_MODELS && window.SPIDER_MODELS[fn]) ? window.SPIDER_MODELS[fn](o) : undefined;
+  const S = (label, answer) => ({ label: String(label).replace(/(\d)\.(\d)/g, '$1,$2'), answer: String(answer) });
+  const kindOf = (o) => o.kind || String(o.sig).replace(/[\d_.\-].*$/, '');
+  function exampleOf(t) {
+    if (!window.SPIDER_MODELS) return undefined;
+    const h = Array.isArray(t.hints) ? t.hints : [];
+    return window.SPIDER_MODELS.exempel({
+      title: 'Liknande exempel (andra tal)',
+      task: t.prompt,
+      model: t.visualHtml ? '<div style="max-width:300px;margin:4px auto">' + t.visualHtml + '</div>' : '',
+      steps: h.slice(1),
+      answer: t.correctAnswer + (t.unit ? ' ' + t.unit : '')
+    });
+  }
   const shuffle = (arr) => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -61,7 +77,17 @@
       let out = build();
       for (let i = 0; i < 15 && out.sig === lastSig; i++) out = build();
       lastSig = out.sig;
-      return out.task;
+      const task = out.task;
+      if (out.steps && !task.steps) task.steps = out.steps;
+      if (out.model && !task.modelStep) task.modelStep = out.model;
+      if (!task.workedExample) {
+        const k = kindOf(out);
+        for (let i = 0; i < 150; i++) {
+          const o = build();
+          if (o.sig !== out.sig && kindOf(o) === k) { task.workedExample = exampleOf(o.task); break; }
+        }
+      }
+      return task;
     };
   }
 
@@ -218,6 +244,7 @@
       const half = val % grid !== 0;
       return {
         sig: sig + i,
+        kind: 'read', steps: [S('Hur mycket är varje stödlinje värd?', grid), S('Värdet för ' + ctx.cats[i] + ':', val)],
         task: numTask(val,
           'Titta på ' + readWord + '. ' + ctx.read(ctx.longs[i]),
           visual,
@@ -246,6 +273,7 @@
       rules.push([ans + grid, 'Läste av en av staplarna fel med en stödlinje.'], [ans - grid, 'Läste av en av staplarna fel med en stödlinje.']);
       return {
         sig: sig + i + j,
+        kind: 'diff', steps: [S(ctx.cats[i] + ':', A), S(ctx.cats[j] + ':', B), S(A + ' − ' + B + ' =', ans)],
         task: numTask(ans,
           'Titta på ' + readWord + '. ' + ctx.diff(ctx.longs[i], ctx.longs[j]),
           visual,
@@ -265,6 +293,7 @@
       rules.push([n, 'Räknade antalet kategorier i stället för att summera värdena.']);
       return {
         sig: sig,
+        kind: 'total', steps: vals.slice(1).map((v, i) => { const before = sumOf(vals.slice(0, i + 1)); return S((i === 0 ? vals[0] : before) + ' + ' + v + ' =', before + v); }),
         task: numTask(total,
           'Titta på ' + readWord + '. ' + ctx.total(),
           visual,
@@ -286,6 +315,7 @@
     map[ctx.longs[order[1]]] = 'Valde en stapel som är hög men inte högst – jämför stapeltopparna noga mot skalan.';
     return {
       sig: sig,
+      kind: 'max', steps: [S('Vilket är det högsta värdet?', vals[order[0]])],
       task: {
         prompt: 'Titta på diagrammet. ' + ctx.max(),
         visualHtml: visual,
@@ -387,6 +417,7 @@
     if (measure === 'mean') {
       return {
         sig: sig,
+        kind: 'mean', steps: [S('Summan av alla värden =', sum), S('Antal värden =', n), S(sum + ' / ' + n + ' =', mean)],
         task: numTask(mean,
           ctx.text + ': ' + listText + '. Vad är medelvärdet?',
           visual,
@@ -423,6 +454,7 @@
       }
       return {
         sig: sig,
+        kind: 'median', model: model('delrad', { op: ',', items: sorted.map((v, i) => ({ top: String(v), bottom: String(i + 1), unknown: odd ? i === (n - 1) / 2 : (i === n / 2 - 1 || i === n / 2) })), caption: 'Sorterat från minst till störst. Siffran under = plats. Grönt = mitten.' }), steps: odd ? [S('Hur många tal finns det?', n), S('Vilken plats är i mitten?', (n + 1) / 2), S('Talet på den platsen =', median)] : [S('Första mittersta talet =', m1), S('Andra mittersta talet =', m2), S('(' + m1 + ' + ' + m2 + ') / 2 =', median)],
         task: numTask(median,
           ctx.text + ': ' + listText + '. Vad är medianen?',
           visual,
@@ -442,6 +474,7 @@
     // mode
     return {
       sig: sig,
+      kind: 'mode', steps: [S('Hur många gånger finns det vanligaste talet?', ds.modeCount), S('Vilket tal är det?', mode)],
       task: numTask(mode,
         ctx.text + ': ' + listText + '. Vad är typvärdet?',
         visual,
@@ -569,6 +602,7 @@
       const ans = fav * 100 / n;
       return {
         sig: 'spin' + n + counts.join('') + ti,
+        model: model('brakstapel', { num: fav, den: n, percent: true, endsOnly: true }), steps: [S('Antal fält med rätt färg:', fav), S('Antal fält totalt:', n), S(fav + '/' + n + ' i procent =', ans)],
         task: numTask(ans,
           'Redaktionens lyckohjul har ' + n + ' lika stora fält. Hur stor är sannolikheten att pilen stannar på ett ' + tc.ett + ' fält? Svara i procent.',
           spinnerSvg(shuffle(sectors), cols, 'Lyckohjul med ' + n + ' fält'),
@@ -609,6 +643,7 @@
       map[flip] = 'Vände på bråket – täljare och nämnare bytte plats.';
       return {
         sig: 'frac' + counts.join('') + ti,
+        steps: [S('Gynnsamma kulor:', fav), S('Alla kulor:', total)],
         task: {
           prompt: 'I prisdragningen ligger ' + listCounts(cols, counts, 'kulor') + ' i en påse. Du drar en kula utan att titta. Vilket bråk visar sannolikheten att kulan är ' + tc.en + '?',
           visualHtml: bagSvg(cols, counts, 'Påse med ' + total + ' kulor'),
@@ -639,6 +674,7 @@
       const ans = 100 - pct, other = total - fav;
       return {
         sig: 'not' + total + counts.join('') + ti,
+        model: model('brakstapel', { num: other, den: total, percent: true, endsOnly: true }), steps: [S('Kulor som inte är ' + tc.pl + ': ' + total + ' − ' + fav + ' =', other), S('En kula är värd 100 / ' + total + ' =', per), S(other + ' · ' + per + ' =', ans)],
         task: numTask(ans,
           'I prisdragningen ligger ' + listCounts(cols2, counts, 'kulor') + ' i en påse. Du drar en kula utan att titta. Hur stor är sannolikheten att kulan INTE är ' + tc.en + '? Svara i procent.',
           visual,
@@ -660,6 +696,7 @@
     // bag_pct
     return {
       sig: 'pct' + total + counts.join('') + ti,
+      model: model('brakstapel', { num: fav, den: total, percent: true, endsOnly: true }), steps: [S('Kulor med rätt färg:', fav), S('En kula är värd 100 / ' + total + ' =', per), S(fav + ' · ' + per + ' =', pct)],
       task: numTask(pct,
         'I prisdragningen ligger ' + listCounts(cols2, counts, 'kulor') + ' i en påse. Du drar en kula utan att titta. Hur stor är sannolikheten att kulan är ' + tc.en + '? Svara i procent.',
         visual,
@@ -778,6 +815,7 @@
       ];
       return {
         sig: 'outfit' + a + b + c,
+        model: model('rutnat', { w: b, h: a, caption: 'Varje ruta är en kombination: ' + a + ' masker (rader) · ' + b + ' dräkter (kolumner)' + (three ? ', sedan · ' + c + ' handskar' : '') }), steps: [S(a + ' masker · ' + b + ' dräkter =', a * b)].concat(three ? [S((a * b) + ' · ' + c + ' handskar =', ans)] : []),
         task: numTask(ans,
           'Spider-Man ska välja utrustning till kvällens patrull. Han har ' + a + ' masker och ' + b + ' dräkter' + (three ? ' och ' + c + ' par handskar' : '') + '. Han tar en av varje sort. Hur många olika kombinationer kan han välja mellan?',
           columnsSvg(cats, 'Utrustning att kombinera'),
@@ -813,6 +851,7 @@
         ];
       return {
         sig: type + L + d,
+        kind: type, steps: [S('Val för siffra 1:', d), S('Val för siffra 2:', norep ? d - 1 : d)].concat(L === 3 ? [S('Val för siffra 3:', norep ? d - 2 : d)] : []).concat([S(factors + ' =', ans)]),
         task: numTask(ans,
           'Låset till Daily Bugles fotoarkiv har en kod med ' + L + ' siffror. Varje siffra kan vara ' + digitsTxt + (norep ? ', men alla siffror i koden måste vara olika.' : ', och samma siffra får användas flera gånger.') + ' Hur många olika koder finns det?',
           codeSvg(L, d, norep, 'Kodlås med ' + L + ' platser'),
@@ -833,6 +872,7 @@
       const seq = Array.from({ length: n - 1 }, (_, i) => n - 1 - i).join(' + ');
       return {
         sig: 'hand' + n,
+        steps: [S('Hur många skakar varje hjälte hand med?', n - 1), S(n + ' · ' + (n - 1) + ' =', n * (n - 1)), S('Varje handskakning räknades två gånger: ' + (n * (n - 1)) + ' / 2 =', ans)],
         task: numTask(ans,
           n + ' spindelhjältar möts på Daily Bugles tak. Alla ska skaka hand med alla andra exakt en gång. Hur många handskakningar blir det?',
           heroesCircleSvg(names, n + ' hjältar i en ring'),
@@ -858,6 +898,7 @@
     const chain = n === 3 ? '3 · 2 · 1' : '4 · 3 · 2 · 1';
     return {
       sig: 'order' + n + names.join(''),
+      steps: [S('Val för plats 1:', n), S('Val för plats 2:', n - 1), S('Val för plats 3:', n - 2)].concat(n === 4 ? [S('Val för plats 4:', 1)] : []).concat([S(chain + ' =', fact)]),
       task: numTask(fact,
         n + ' hjältar (' + names.join(', ') + ') ska ställa sig på rad för ett foto till förstasidan. På hur många olika sätt kan de ställa sig?',
         lineupSvg(names, n + ' hjältar och ' + n + ' platser'),

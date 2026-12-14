@@ -35,6 +35,18 @@
             font-family: 'Bangers', cursive;
             letter-spacing: 1.5px;
         }
+        /* Matte: tydliga siffror (1 och 7 ser olika ut) */
+        .font-math, #math-prompt, #math-answer-input, #math-choices-grid button, #math-visual, #math-hints-list, #math-feedback-box, #dojo-q, #dojo-input {
+            font-family: 'Atkinson Hyperlegible', 'Inter', sans-serif;
+        }
+        .font-math { font-weight: 700; letter-spacing: 1px; }
+        .title-pop {
+            color: #ef4444;
+            -webkit-text-stroke: 2px #ffffff;
+            paint-order: stroke fill;
+            text-shadow: 4px 4px 0 #000, 0 0 18px rgba(239, 68, 68, 0.45);
+            letter-spacing: 2px;
+        }
         .comic-shadow {
             text-shadow: 2px 2px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000;
         }
@@ -58,6 +70,9 @@
             touch-action: none;
             cursor: crosshair;
         }
+        #gm-stage .gm-vis svg { max-height: 420px; width: 100%; height: auto; }
+        #gm-stage .iv-box svg { max-height: 460px; width: 100% !important; height: auto; }
+        #math-visual .iv-box svg { max-height: none !important; width: 100% !important; height: auto !important; }
         #math-visual svg {
             max-height: 240px;
             width: auto;
@@ -115,6 +130,21 @@
                     <span id="hud-clues-count" class="text-cyan-300">🔍 Ledtrådar: 0/4</span>
                     <span id="hud-gen-status" class="text-amber-300">⚡ Generator: Aktiv</span>
                 </div>
+                <div class="mt-2 text-[11px] sm:text-xs font-bold">
+                    <div class="flex items-center justify-between gap-2"><span id="hud-rank" class="text-fuchsia-300 truncate">🕷️ Rang 1</span><span id="hud-streak" class="text-orange-300 whitespace-nowrap" title="Dagar i rad du har tränat (helger räknas inte)">🔥 0</span></div>
+                    <div class="h-1.5 rounded-full bg-slate-800 mt-1 overflow-hidden"><div id="hud-xp-bar" class="h-1.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-400" style="width:0%"></div></div>
+                    <div class="flex items-center justify-between gap-2 mt-2"><span id="hud-fluid" class="text-slate-100">🕸️ Nätvätska 0</span><span id="hud-coins" class="text-amber-300 whitespace-nowrap">🪙 0</span></div>
+                    <div class="flex items-center gap-2 mt-1">
+                        <div class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden border border-white/10"><div id="hud-fluid-bar" class="h-full rounded-full bg-gradient-to-r from-slate-200 to-white transition-all duration-300" style="width:0%"></div></div>
+                        <button id="btn-refill" class="pointer-events-auto btn-game px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black whitespace-nowrap" title="Fyll på nätvätska genom att lösa 3 matteuppgifter (L)">⚡ FYLL PÅ (L)</button>
+                    </div>
+                    <button id="hud-weapon" class="pointer-events-auto mt-2 w-full text-left text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/15 text-white" title="Byt vapen (1–5 eller mushjulet)">🕸️ Nätpistol</button>
+                    <div id="hud-drones" class="text-[10px] text-red-300 mt-1"></div>
+                    <div id="hud-gang" class="hidden text-[11px] font-bold text-fuchsia-100 mt-1 px-2 py-1 rounded-lg bg-fuchsia-900/60 border border-fuchsia-400/50"></div>
+                    <div id="hud-race" class="hidden text-[11px] font-bold text-yellow-100 mt-1 px-2 py-1 rounded-lg bg-yellow-900/60 border border-yellow-400/50"></div>
+                    <div id="hud-chase" class="hidden text-[11px] font-bold text-rose-100 mt-1 px-2 py-1 rounded-lg bg-rose-900/60 border border-rose-400/50"></div>
+                    <div id="hud-mission" class="hidden text-[11px] font-bold text-violet-200 mt-1 px-2 py-1 rounded-lg bg-violet-900/50 border border-violet-400/40"></div>
+                </div>
             </div>
 
             <!-- Right: Radar + Menu Buttons -->
@@ -129,6 +159,27 @@
                     </button>
                     <button id="btn-open-map" class="btn-game hud-glass hover:bg-emerald-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-400/40 shadow-lg" title="Distriktskarta (M)">
                         🗺️ <span class="hidden sm:inline">Karta (M)</span>
+                    </button>
+                    <button id="btn-open-daily" class="btn-game hud-glass hover:bg-cyan-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-cyan-400/40 shadow-lg" title="Dagens repetition">
+                        🔁 <span class="hidden sm:inline">Dagens</span> <span id="hud-due-count" class="ml-0.5 px-1.5 rounded-full bg-cyan-500 text-slate-950 text-[10px]">0</span>
+                    </button>
+                    <button id="btn-open-weekly" class="btn-game hud-glass hover:bg-amber-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-amber-400/60 shadow-lg" title="Veckans utmaning">
+                        🏆 <span class="hidden sm:inline">Veckans</span>
+                    </button>
+                    <button id="btn-open-akademi" class="btn-game hud-glass hover:bg-indigo-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-indigo-400/60 shadow-lg" title="Spindelakademin – grunderna (U)">
+                        🎓 <span class="hidden sm:inline">Akademi</span> <span id="hud-gap-count" class="hidden ml-0.5 px-1.5 rounded-full bg-indigo-400 text-slate-950 text-[10px]">0</span>
+                    </button>
+                    <button id="btn-open-code" class="btn-game hud-glass hover:bg-cyan-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-cyan-400/50 shadow-lg" title="Kodverkstaden (P)">
+                        💻 <span class="hidden sm:inline">Kod</span>
+                    </button>
+                    <button id="btn-open-dojo" class="btn-game hud-glass hover:bg-orange-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-orange-400/40 shadow-lg" title="Web-Dojo (J)">
+                        🥋 <span class="hidden sm:inline">Dojo</span>
+                    </button>
+                    <button id="btn-open-begrepp" class="btn-game hud-glass hover:bg-fuchsia-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-fuchsia-400/40 shadow-lg" title="Begreppskort (B)">
+                        📚 <span class="hidden sm:inline">Begrepp</span>
+                    </button>
+                    <button id="btn-open-shop" class="btn-game hud-glass hover:bg-amber-500/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-amber-300/50 shadow-lg" title="Spindelbutiken (K)">
+                        🛍️ <span class="hidden sm:inline">Butik</span>
                     </button>
                     <button id="btn-open-progress" class="btn-game hud-glass hover:bg-amber-600/50 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-amber-400/40 shadow-lg" title="Mina framsteg & säkerhetskopia">
                         💾 <span class="hidden sm:inline">Mina framsteg</span>
@@ -158,20 +209,43 @@
             </div>
 
             <!-- Desktop Controls Guide -->
-            <div id="desktop-controls-guide" class="hidden lg:flex items-center gap-3 hud-glass px-4 py-2 rounded-xl text-xs text-slate-200 mx-auto">
+            <div id="boss-hud" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none w-[440px] max-w-[42vw] hud-glass rounded-2xl px-4 py-2 border border-red-500/60">
+            <div class="flex items-center justify-between gap-2 text-sm font-black text-white"><span id="bh-name" class="truncate">Boss</span><span id="bh-hearts" class="text-sm whitespace-nowrap">❤️❤️❤️❤️</span></div>
+            <div class="h-3 mt-1 rounded-full bg-slate-800 overflow-hidden border border-white/10 relative"><div id="bh-hp" class="h-full bg-gradient-to-r from-red-600 to-orange-400 transition-all duration-200" style="width:100%"></div><div class="absolute inset-y-0 left-1/3 w-px bg-white/50"></div><div class="absolute inset-y-0 left-2/3 w-px bg-white/50"></div></div>
+            <div class="flex items-center justify-between gap-2 mt-1"><span id="bh-msg" class="text-[11px] text-amber-200 font-bold">Skjut nät på bossen!</span><button id="bh-quit" class="pointer-events-auto text-[10px] px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 whitespace-nowrap">🏳️ Avbryt</button></div>
+        </div>
+        <div id="hurt-flash" class="fixed inset-0 pointer-events-none z-30 bg-red-600 opacity-0 transition-opacity duration-300"></div>
+        <button id="fluid-cta" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-30 pointer-events-auto btn-game px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm sm:text-base border-2 border-white shadow-2xl animate-pulse text-center leading-tight">🕸️ Nätvätskan är slut!<br><span class="text-xs sm:text-sm font-bold">Klicka här och lös 3 uppgifter för att fylla på (L)</span></button>
+        <div id="lock-hint" class="hidden fixed left-1/2 top-[58%] -translate-x-1/2 z-20 pointer-events-none px-4 py-2 rounded-2xl bg-slate-950/80 border border-cyan-400/60 text-cyan-100 text-sm font-bold text-center shadow-xl">🖱️ Klicka i spelet för att styra med musen<br><span class="text-xs font-semibold text-slate-300">Esc = visa muspekaren igen</span></div>
+        <div id="web-reticle" class="hidden fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 w-7 h-7 rounded-full border-2 border-white/80 shadow-[0_0_6px_rgba(0,0,0,.8)] flex items-center justify-center"><div class="w-1.5 h-1.5 rounded-full bg-white"></div></div>
+        <div id="desktop-controls-guide" class="hidden lg:flex items-center gap-3 hud-glass px-4 py-2 rounded-xl text-xs text-slate-200 mx-auto">
                 <span><b class="text-cyan-400">WASD / Pilar</b> Gå runt</span>
                 <span>•</span>
                 <span><b class="text-cyan-400">Mellanslag</b> Hoppa</span>
                 <span>•</span>
-                <span><b class="text-cyan-400">Dra med musen / Q & E</b> Titta runt</span>
+                <span><b class="text-cyan-400">Musen / Q & E</b> Titta runt</span>
                 <span>•</span>
                 <span><b class="text-amber-400">F</b> Skanna objekt</span>
+                <span>•</span>
+                <span><b class="text-slate-100">Klick / X</b> Skjut nät</span>
+                <span>•</span>
+                <span><b class="text-slate-100">G</b> Nätdrag upp på tak</span>
+                <span>•</span>
+                <span><b class="text-slate-100">Högerklick</b> Nätdrag</span>
+                <span>•</span>
+                <span><b class="text-slate-100">1–5 / hjulet</b> Byt vapen</span>
+                <span>•</span>
+                <span><b class="text-slate-100">Esc</b> Visa musen</span>
+                <span>•</span>
+                <span><b class="text-amber-300">K</b> Butik</span>
                 <span>•</span>
                 <span><b class="text-emerald-400">M</b> Distriktskarta</span>
             </div>
 
             <!-- Mobile Jump Button & Look Hint -->
             <div id="mobile-jump-wrap" class="lg:hidden pointer-events-auto flex flex-col items-end gap-2">
+                <button id="btn-mobile-zip" class="btn-game w-14 h-14 rounded-full bg-gradient-to-br from-slate-200 to-slate-500 text-slate-900 border-2 border-white shadow-xl flex flex-col items-center justify-center font-bold text-[10px]"><span class="text-base leading-none">🪝</span>DRAG</button>
+                <button id="btn-mobile-shoot" class="btn-game w-14 h-14 rounded-full bg-gradient-to-br from-white to-slate-300 text-slate-900 border-2 border-white shadow-xl flex flex-col items-center justify-center font-bold text-[10px]"><span class="text-base leading-none">🕸️</span>SKJUT</button>
                 <button id="btn-mobile-jump" class="btn-game w-16 h-16 rounded-full bg-gradient-to-br from-cyan-500 to-blue-700 border-2 border-white shadow-xl flex flex-col items-center justify-center font-bold text-xs">
                     <span class="text-lg leading-none">⬆️</span>
                     <span class="text-[10px]">HOPPA</span>
@@ -187,7 +261,7 @@
             <div class="inline-block px-3 py-1 rounded-full bg-red-600/25 border border-red-400/50 text-red-300 text-xs font-black tracking-widest uppercase mb-3">
                 Matematik Åk 4–6 • Lgr22
             </div>
-            <h1 id="start-title" class="font-comic text-4xl sm:text-6xl text-transparent bg-clip-text bg-gradient-to-b from-red-400 via-red-500 to-amber-400 comic-shadow leading-none mb-2">
+            <h1 id="start-title" class="font-comic title-pop text-4xl sm:text-6xl leading-none mb-2">
                 OPERATION RÄDDA SPIDER-MAN
             </h1>
             <p id="start-intro" class="text-slate-200 text-sm sm:text-base mt-3 mb-5 leading-relaxed">
@@ -236,6 +310,11 @@
                 <div class="min-w-0 flex items-center gap-2.5 flex-wrap">
                     <span id="math-mode-badge" class="text-[10px] sm:text-xs font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 whitespace-nowrap">⚡ GENERATOR-KOD</span>
                     <span id="math-progress-pill" class="text-xs font-bold text-slate-300 whitespace-nowrap">1 / 5</span>
+                    <div id="boss-bar" class="hidden items-center gap-2 w-full sm:w-auto">
+                        <span id="boss-emoji" class="text-2xl leading-none">👹</span>
+                        <div class="min-w-[140px]"><div id="boss-name" class="text-[11px] font-black text-red-300 uppercase">Boss</div>
+                        <div class="h-2.5 rounded-full bg-slate-800 border border-red-400/50 overflow-hidden"><div id="boss-hp" class="h-full bg-gradient-to-r from-red-600 to-orange-400 transition-all duration-500" style="width:100%"></div></div></div>
+                    </div>
                     <h3 id="math-skill-title" class="font-bold text-xs sm:text-base text-white truncate">Delmoment</h3>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -321,7 +400,7 @@
             <div class="flex items-center justify-between p-4 border-b border-white/15 bg-slate-900/70">
                 <div>
                     <h2 class="font-comic text-3xl text-emerald-400 comic-shadow leading-none">MANHATTAN • DISTRIKTSKARTA 🗺️</h2>
-                    <p class="text-xs text-slate-300 mt-1">Stäng av alla 6 energigeneratorer för att befria Spider-Man</p>
+                    <p class="text-xs text-slate-300 mt-1">Stäng av alla energigeneratorer för att befria Spider-Man</p>
                 </div>
                 <button id="btn-close-map" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
             </div>
@@ -379,10 +458,12 @@
                     <p class="text-xs text-slate-300 mt-1">Underlag för genomgångar, arbetsblad & uppföljning</p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button id="btn-open-genomgang" class="btn-game px-3 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-bold">🎦 Genomgångsläge</button>
                     <button id="btn-copy-report" class="btn-game px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-bold">📋 Kopiera text</button>
                     <button id="btn-print-report" class="btn-game px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">🖨️ Skriv ut / PDF</button>
                     <button id="btn-tool-class" class="btn-game px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-bold">👥 Klassöversikt</button>
                     <button id="btn-tool-unlock" class="btn-game px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">🔓 Upplåsning</button>
+                    <button id="btn-tool-weapons" class="btn-game px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold">🔫 Testa vapen</button>
                     <button id="btn-tool-review" class="btn-game px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold">🔎 Granska</button>
                     <button id="btn-tool-stencil" class="btn-game px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold">📝 Stencil</button>
                     <button id="btn-change-pin" class="btn-game px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold">🔑 Byt PIN</button>
@@ -393,6 +474,24 @@
             <div id="teacher-print-area" class="scrollable-panel overflow-y-auto p-4 sm:p-5 space-y-5">
                 <div id="teacher-student-name" class="text-base font-bold text-white"></div>
                 <div id="teacher-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-cyan-400/40 space-y-2">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-sm font-black uppercase tracking-wider text-cyan-300">📘 Täckning mot kursplanen</h3>
+                        <label class="text-xs text-slate-300 flex items-center gap-2">Kursplan <select id="teacher-kp-select" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-xs text-white"></select></label>
+                    </div>
+                    <div id="teacher-kp-body"></div>
+                    <p class="text-[11px] text-slate-400">🟢 behärskar · 🟡 på gång · 🔴 behöver stöd. Kopplingen ligger i filen kursplan-lgr22.js – inför 2028 läggs en ny kursplan till och väljs här.</p>
+                </div>
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-indigo-400/45 space-y-2">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-sm font-black uppercase tracking-wider text-indigo-300">🕷️ Bas-screening & grunder från lågstadiet</h3>
+                        <div class="flex gap-2">
+                            <button id="btn-ak-newscreen" class="btn-game px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">📋 Ny screening</button>
+                            <button id="btn-ak-skip" class="btn-game px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold">⏭️ Hoppa över screening</button>
+                        </div>
+                    </div>
+                    <div id="teacher-ak-body" class="text-xs sm:text-sm space-y-2"></div>
+                </div>
                 <div class="bg-slate-900/80 rounded-2xl p-4 border border-amber-400/35">
                     <h3 class="text-sm font-black uppercase tracking-wider text-amber-300 mb-2">⚑ Flaggade uppgifter</h3>
                     <div id="teacher-flags-list" class="space-y-2 text-xs sm:text-sm"></div>
@@ -409,7 +508,161 @@
         </div>
     </div>
 
+    <!-- VECKANS UTMANING -->
+    <div id="modal-weekly" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-amber-400/70 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-4 border-b border-white/15 bg-slate-900/75">
+                <h2 class="font-comic text-3xl text-amber-300 comic-shadow leading-none">🏆 VECKANS UTMANING</h2>
+                <button id="btn-close-weekly" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+            </div>
+            <div id="wk-body" class="scrollable-panel overflow-y-auto p-4 space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- GENOMGÅNGSLÄGE (projektor) -->
+    <div id="modal-genomgang" class="fixed inset-0 z-[60] hidden bg-slate-950 flex flex-col">
+        <div class="flex flex-wrap items-center gap-2 p-3 border-b border-white/15 bg-slate-900">
+            <span class="font-comic text-2xl text-fuchsia-300 mr-2">🎦 GENOMGÅNG</span>
+            <select id="gm-level" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1.5 text-sm text-white"></select>
+            <select id="gm-skill" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1.5 text-sm text-white max-w-[260px]"></select>
+            <select id="gm-niva" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1.5 text-sm text-white"><option value="1">Nivå 1</option><option value="2">Nivå 2</option><option value="3">Nivå 3</option></select>
+            <label class="text-xs text-slate-300 flex items-center gap-1"><input id="gm-iv" type="checkbox" checked> interaktiva</label>
+            <button id="gm-lesson" class="btn-game px-3 py-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-sm font-bold">📖 Lär dig</button>
+            <button id="gm-new" class="btn-game px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold">➕ Ny uppgift</button>
+            <button id="gm-model" class="btn-game px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold">🧱 Modell</button>
+            <button id="gm-hint" class="btn-game px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-sm font-bold">💡 Ledtråd</button>
+            <button id="gm-answer" class="btn-game px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold">✅ Svar</button>
+            <button id="gm-close" class="btn-game ml-auto w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+        </div>
+        <div id="gm-stage" class="flex-1 overflow-y-auto p-6 sm:p-10 max-w-6xl w-full mx-auto"></div>
+    </div>
+
+    <!-- SPINDELAKADEMIN -->
+    <div id="modal-akademi" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-3xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-indigo-400/70 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-4 border-b border-white/15 bg-slate-900/75">
+                <div>
+                    <h2 class="font-comic text-3xl text-indigo-300 comic-shadow leading-none">🎓 SPINDELAKADEMIN</h2>
+                    <p class="text-xs text-slate-300 mt-1">Grunderna som all annan matte bygger på</p>
+                </div>
+                <button id="btn-close-akademi" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+            </div>
+            <div id="ak-body" class="scrollable-panel overflow-y-auto p-4 space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- SPINDELSINNE-TESTET -->
+    <div id="modal-screen" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-2xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-red-400/70 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-4 border-b border-white/15 bg-slate-900/75">
+                <div class="min-w-0">
+                    <h2 class="font-comic text-2xl sm:text-3xl text-red-300 comic-shadow leading-none">🕷️ SPINDELSINNE-TESTET</h2>
+                    <p id="scr-sub" class="text-xs text-slate-300 mt-1 truncate"></p>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    <button id="btn-scr-read" type="button" title="Läs upp" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-cyan-700 font-bold">🔊</button>
+                    <button id="btn-close-screen" type="button" title="Pausa" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+                </div>
+            </div>
+            <div class="h-2 bg-slate-800"><div id="scr-bar" class="h-2 bg-gradient-to-r from-red-500 to-blue-500 transition-all duration-300" style="width:0%"></div></div>
+            <div id="scr-body" class="scrollable-panel overflow-y-auto p-4 sm:p-6 space-y-4"></div>
+        </div>
+    </div>
+
     <!-- MINA FRAMSTEG -->
+    <div id="modal-dojo" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-2xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-orange-400/60 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-4 border-b border-white/15 bg-slate-900/70">
+                <div>
+                    <h2 class="font-comic text-3xl text-orange-300 comic-shadow leading-none">WEB-DOJO 🥋</h2>
+                    <div class="text-xs text-slate-300 mt-1">Snabbträning på det du redan kan. Du tävlar bara mot dig själv.</div>
+                </div>
+                <button id="btn-close-dojo" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+            </div>
+            <div id="dojo-body" class="scrollable-panel overflow-y-auto p-4"></div>
+        </div>
+    </div>
+
+    <div id="modal-shop" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-4xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-amber-400/60 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-4 border-b border-white/15 bg-slate-900/70">
+                <div>
+                    <h2 class="font-comic text-3xl text-amber-300 comic-shadow leading-none">SPINDELBUTIKEN 🛍️</h2>
+                    <div class="text-xs text-slate-300 mt-1">Mynt får du av drönare och bossar. Allt du köper behåller du för alltid.</div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="shop-coins" class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black text-sm whitespace-nowrap">🪙 0</span>
+                    <button id="btn-close-shop" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+                </div>
+            </div>
+            <div class="flex gap-2 px-4 pt-3">
+                <button data-shoptab="suits" class="shop-tab btn-game px-3 py-1.5 rounded-xl text-xs font-bold">🦸 Dräkter</button>
+                <button data-shoptab="gadgets" class="shop-tab btn-game px-3 py-1.5 rounded-xl text-xs font-bold">🧰 Prylar</button>
+                <button data-shoptab="weapons" class="shop-tab btn-game px-3 py-1.5 rounded-xl text-xs font-bold">🔫 Vapen</button>
+            </div>
+            <div id="shop-body" class="scrollable-panel overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+
+    <div id="modal-code" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="max-w-6xl w-full max-h-[96vh] hud-glass rounded-3xl border-2 border-cyan-400/60 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/15 bg-slate-900/70">
+                <div>
+                    <h2 class="font-comic text-3xl text-cyan-300 comic-shadow leading-none">KODVERKSTADEN 💻</h2>
+                    <div class="text-xs text-slate-300 mt-1">Programmera Spider-boten till nyckelkortet 🔑. Varje ny bana du klarar räknas som en löst uppgift.</div>
+                </div>
+                <button id="btn-close-code" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+            </div>
+            <div id="code-levels" class="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-white/10 bg-slate-950/40 text-xs"></div>
+            <div class="scrollable-panel overflow-y-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4">
+                <div class="flex flex-col gap-3 min-w-0">
+                    <div id="code-story" class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 text-sm text-slate-100 font-semibold"></div>
+                    <div id="code-board" class="rounded-2xl bg-slate-950/70 border border-white/10 p-2 flex items-center justify-center"></div>
+                    <div id="code-status" class="rounded-2xl p-3 text-sm font-bold border border-white/10 bg-slate-900/80 text-slate-200">Bygg ditt program och tryck ▶ Kör.</div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="code-run" class="btn-game flex-1 min-w-[120px] py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-600 text-white font-black text-base">▶ Kör programmet</button>
+                        <button id="code-speed" class="btn-game px-4 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">🐢 Lugnt</button>
+                        <button id="code-reset" class="btn-game px-4 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">↺ Till start</button>
+                        <button id="code-next" class="hidden btn-game px-4 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">Nästa bana ▶</button>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-3 min-w-0">
+                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Block – klicka för att lägga till</div>
+                        <div id="code-palette" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3 flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-[11px] font-bold uppercase text-slate-400">Ditt program</div>
+                            <div id="code-count" class="text-xs font-bold text-slate-200"></div>
+                        </div>
+                        <div id="code-target-hint" class="text-[11px] text-violet-200"></div>
+                        <div id="code-program" class="font-math"></div>
+                        <button id="code-clear" class="btn-game self-start px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-red-600 text-xs font-bold">🗑️ Rensa programmet</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-begrepp" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-4xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-fuchsia-400/60 shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-4 border-b border-white/15 bg-slate-900/70">
+                <div>
+                    <h2 class="font-comic text-3xl text-fuchsia-300 comic-shadow leading-none">BEGREPPSKORT 📚</h2>
+                    <div id="begrepp-count" class="text-xs text-slate-300 mt-1"></div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-print-begrepp" class="btn-game px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">🖨️ Skriv ut</button>
+                    <button id="btn-close-begrepp" class="btn-game w-9 h-9 rounded-xl bg-slate-800 hover:bg-red-600 font-bold">✕</button>
+                </div>
+            </div>
+            <div id="begrepp-filter" class="flex flex-wrap gap-1.5 px-4 pt-3"></div>
+            <div id="begrepp-detail" class="hidden mx-4 mt-3"></div>
+            <div id="begrepp-grid" class="scrollable-panel overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+        </div>
+    </div>
+
     <div id="modal-progress" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
         <div class="max-w-xl w-full max-h-[90vh] hud-glass rounded-3xl border-2 border-amber-400/60 shadow-2xl flex flex-col overflow-hidden">
             <div class="flex items-center justify-between p-4 border-b border-white/15 bg-slate-900/70">
@@ -474,11 +727,36 @@
 
     <script src="tema/spiderman.js"></script>
     <script src="modeller.js"></script>
+    <script src="begrepp.js"></script>
+    <script src="begrepp3.js"></script>
+    <script src="begrepp4.js"></script>
+    <script src="kit.js"></script>
     <script src="nivaer/level1-2.js"></script>
+    <script src="nivaer/distrikt1-tal.js"></script>
+    <script src="nivaer/distrikt2-addsub.js"></script>
+    <script src="nivaer/distrikt3-muldiv.js"></script>
+    <script src="nivaer/distrikt5-brak.js"></script>
+    <script src="nivaer/distrikt6-geometri.js"></script>
+    <script src="nivaer/distrikt7-matning.js"></script>
     <script src="nivaer/level3.js"></script>
+    <script src="nivaer/distrikt4-algebra.js"></script>
     <script src="nivaer/level4.js"></script>
+    <script src="nivaer/distrikt8-statistik.js"></script>
     <script src="nivaer/level5.js"></script>
     <script src="nivaer/level6.js"></script>
+    <script src="nivaer/distrikt9-wallstreet.js"></script>
+    <script src="nivaer/distrikt10-queens.js"></script>
+    <script src="nivaer/distrikt11-coney.js"></script>
+    <script src="nivaer/distrikt12-oscorp.js"></script>
+    <script src="nivaer/akademin.js"></script>
+    <script src="nivaer/komplettering1.js"></script>
+    <script src="nivaer/komplettering2.js"></script>
+    <script src="kampanj.js"></script>
+    <script src="kursplan-lgr22.js"></script>
+    <script src="nivaer/interaktiv.js"></script>
+    <script src="nivaer/interaktiva-uppgifter.js"></script>
+    <script src="varld.js"></script>
+    <script src="kod.js"></script>
     <script src="motor.js"></script>
 </body>
 </html>
