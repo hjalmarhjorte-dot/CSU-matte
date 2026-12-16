@@ -6,7 +6,7 @@
     const C = { text: '#e2e8f0', dim: '#94a3b8', line: '#cbd5e1', a: '#fbbf24', b: '#38bdf8', ok: '#34d399', pink: '#f472b6', fillA: 'rgba(251,191,36,0.30)', fillB: 'rgba(56,189,248,0.25)', fillOk: 'rgba(52,211,153,0.32)' };
     const sv = (n) => String(n).replace('.', ',').replace(/^-/, '−');
     const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const svg = (w, h, body, maxW) => `<svg viewBox="0 0 ${w} ${h}" class="w-full mx-auto" style="max-width:${maxW || w}px" font-family="Inter,system-ui,sans-serif">${body}</svg>`;
+    const svg = (w, h, body, maxW) => `<svg viewBox="0 0 ${w} ${h}" class="w-full mx-auto" style="max-width:${maxW || w}px" font-family="Atkinson Hyperlegible, Inter, sans-serif">${body}</svg>`;
     const t = (x, y, s, o) => {
         o = o || {};
         return `<text x="${x}" y="${y}" fill="${o.fill || C.text}" font-size="${o.size || 13}" text-anchor="${o.anchor || 'middle'}" font-weight="${o.bold === false ? 'normal' : 'bold'}">${esc(s)}</text>`;

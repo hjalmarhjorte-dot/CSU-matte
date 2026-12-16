@@ -97,8 +97,8 @@
     text: '#f8fafc', soft: '#cbd5e1', muted: '#94a3b8', sky: '#38bdf8', amber: '#fbbf24',
     green: '#34d399', red: '#f87171', violet: '#a78bfa', line: '#334155', panel: '#1e293b', bg: '#0f172a'
   };
-  const FONT = 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-  const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const FONT = 'Atkinson Hyperlegible, Inter, sans-serif';
+  const MONO = 'Atkinson Hyperlegible, Inter, sans-serif';
 
   function svgOpen(w, h, maxW, label) {
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" class="w-full mx-auto" ' +

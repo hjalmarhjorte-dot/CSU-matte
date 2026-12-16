@@ -6,7 +6,7 @@
   if (!K) return;
   const { rnd, pick, shuffle, model, S, big, numTask, choiceTask, fresh } = K;
   const C = ['#fbbf24', '#38bdf8', '#f472b6', '#34d399', '#a78bfa'];
-  const svg = (w, h, body, max) => `<svg viewBox="0 0 ${w} ${h}" class="w-full mx-auto" style="max-width:${max || w}px" font-family="Inter,system-ui,sans-serif">${body}</svg>`;
+  const svg = (w, h, body, max) => `<svg viewBox="0 0 ${w} ${h}" class="w-full mx-auto" style="max-width:${max || w}px" font-family="Atkinson Hyperlegible, Inter, sans-serif">${body}</svg>`;
   const T = (x, y, s, c, size, anchor) => `<text x="${x}" y="${y}" fill="${c || '#e2e8f0'}" font-size="${size || 12}" font-weight="bold" text-anchor="${anchor || 'middle'}">${s}</text>`;
   const HEROES = ['Spider-Man', 'Gwen', 'Miles', 'Black Cat', 'Daredevil'];
 

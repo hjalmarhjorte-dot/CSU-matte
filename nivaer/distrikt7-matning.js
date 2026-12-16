@@ -77,7 +77,7 @@
   // ===================================================================
   function klocka(h, m) {
     const cx = 90, cy = 90, R = 78;
-    let s = `<svg viewBox="0 0 180 180" class="w-full max-w-[200px] mx-auto" font-family="Inter,system-ui,sans-serif"><circle cx="${cx}" cy="${cy}" r="${R}" fill="rgba(148,163,184,0.10)" stroke="#e2e8f0" stroke-width="4"/>`;
+    let s = `<svg viewBox="0 0 180 180" class="w-full max-w-[200px] mx-auto" font-family="Atkinson Hyperlegible, Inter, sans-serif"><circle cx="${cx}" cy="${cy}" r="${R}" fill="rgba(148,163,184,0.10)" stroke="#e2e8f0" stroke-width="4"/>`;
     for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30, big = i % 5 === 0; s += `<line x1="${cx + (R - (big ? 10 : 5)) * Math.sin(a)}" y1="${cy - (R - (big ? 10 : 5)) * Math.cos(a)}" x2="${cx + (R - 2) * Math.sin(a)}" y2="${cy - (R - 2) * Math.cos(a)}" stroke="#cbd5e1" stroke-width="${big ? 2.5 : 1}"/>`; }
     for (let n = 1; n <= 12; n++) { const a = n * Math.PI / 6; s += `<text x="${cx + (R - 27) * Math.sin(a)}" y="${cy - (R - 27) * Math.cos(a) + 5}" fill="#e2e8f0" font-size="14" font-weight="bold" text-anchor="middle">${n}</text>`; }
     const ha = ((h % 12) + m / 60) * Math.PI / 6, ma = m * Math.PI / 30;

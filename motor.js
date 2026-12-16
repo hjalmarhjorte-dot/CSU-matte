@@ -2175,7 +2175,7 @@
             return `<!DOCTYPE html><html lang="sv"><head><meta charset="UTF-8"><title>Stencil – ${escHtml(lvl.districtName)}</title>
 <link rel="stylesheet" href="${abs('vendor/tailwind.css')}"><link rel="stylesheet" href="${abs('vendor/fonts/fonts.css')}">
 <style>
-body{font-family:Inter,system-ui,sans-serif;color:#0f172a;background:#fff;margin:28px;font-size:15px}
+body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;background:#fff;margin:28px;font-size:15px}
 h1{font-size:22px;margin:0 0 4px} h2{font-size:18px} .meta{color:#475569;margin-bottom:6px} .lines{display:flex;gap:40px;margin:8px 0 16px}
 .task{break-inside:avoid;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;margin:10px 0}
 .q{margin-bottom:8px;line-height:1.45}
@@ -2371,7 +2371,7 @@ ${taskHtml}${keyHtml}</body></html>`;
                 return sep + `<tr><td class="sk">${escHtml(r.sk.name)}</td>${r.sts.map(v => `<td class="c" style="background:${col[v]}">${mark[v]}</td>`).join('')}</tr>`;
             }).join('');
             return `<!DOCTYPE html><html lang="sv"><head><meta charset="UTF-8"><title>Klassöversikt</title><style>
-body{font-family:Inter,system-ui,sans-serif;color:#0f172a;margin:24px;font-size:13px} h1{font-size:20px;margin:0 0 4px}
+body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:24px;font-size:13px} h1{font-size:20px;margin:0 0 4px}
 table{border-collapse:collapse} th.n{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;padding:2px;max-height:110px}
 td.c{width:20px;height:20px;text-align:center;border:1px solid #fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 td.sk{padding-right:8px;white-space:nowrap} td.dist{font-weight:700;padding-top:8px;color:#0369a1}
@@ -2481,7 +2481,7 @@ ${akClassPrint(c)}<h2 style="font-size:16px;margin-top:18px">Behöver genomgång
             const cards = BEGREPP.map(c => `<div class="card"><div class="h"><span class="i">${c.ikon || ''}</span> ${escHtml(c.ord)}</div><div class="f">${escHtml(c.forklaring)}</div><div class="e">Exempel: ${escHtml(c.exempel)}</div>${begreppBild(c) ? `<div class="vis">${begreppBild(c)}</div>` : ''}</div>`).join('');
             w.document.open();
             w.document.write(`<!DOCTYPE html><html lang="sv"><head><meta charset="UTF-8"><title>Begreppskort</title><style>
-body{font-family:Inter,system-ui,sans-serif;color:#0f172a;margin:20px} h1{font-size:20px}
+body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:20px} h1{font-size:20px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .card{border:2px solid #a21caf;border-radius:14px;padding:10px 12px;break-inside:avoid}
 .h{font-size:19px;font-weight:800} .i{font-size:22px} .f{margin:4px 0;font-size:14px;line-height:1.4} .e{font-size:13px;color:#92400e;font-weight:600}
 .vis{margin-top:6px;background:#0f172a;border-radius:10px;padding:4px;filter:invert(1) hue-rotate(180deg);-webkit-print-color-adjust:exact;print-color-adjust:exact} .vis svg{max-height:120px;width:100%}
@@ -2964,7 +2964,7 @@ body{font-family:Inter,system-ui,sans-serif;color:#0f172a;margin:20px} h1{font-s
             const c = document.createElement('canvas'); c.width = 768; c.height = 128;
             const x = c.getContext('2d');
             x.fillStyle = 'rgba(2,6,23,0.75)'; x.fillRect(0, 14, 768, 100);
-            x.font = 'bold 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+            x.font = "bold 60px 'Atkinson Hyperlegible', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle';
             x.fillStyle = color; x.fillText(text, 384, 66);
             const tex = new THREE.CanvasTexture(c);
             const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));

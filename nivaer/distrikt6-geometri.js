@@ -6,7 +6,7 @@
   if (!K) return;
   const { rnd, pick, shuffle, S, big, numTask, choiceTask, fresh, hl } = K;
   const COL = { line: '#fbbf24', fill: 'rgba(251,191,36,0.22)', b: '#38bdf8', dim: '#94a3b8', pink: '#f472b6', ok: '#34d399', text: '#e2e8f0' };
-  const svg = (w, h, body, max) => `<svg viewBox="0 0 ${w} ${h}" class="w-full mx-auto" style="max-width:${max || w}px" font-family="Inter,system-ui,sans-serif">${body}</svg>`;
+  const svg = (w, h, body, max) => `<svg viewBox="0 0 ${w} ${h}" class="w-full mx-auto" style="max-width:${max || w}px" font-family="Atkinson Hyperlegible, Inter, sans-serif">${body}</svg>`;
   const poly = (pts, o) => `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="${(o && o.fill) || COL.fill}" stroke="${(o && o.stroke) || COL.line}" stroke-width="3" stroke-linejoin="round"/>`;
   const txt = (x, y, s, c, size) => `<text x="${x}" y="${y}" fill="${c || COL.text}" font-size="${size || 13}" font-weight="bold" text-anchor="middle">${s}</text>`;
   const regular = (n, cx, cy, r, rot) => Array.from({ length: n }, (_, i) => { const a = (rot || -Math.PI / 2) + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });

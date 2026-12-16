@@ -203,7 +203,7 @@
   // ===================================================================
   function termometer(marks) {
     const lo = -15, hi = 15, y = (v) => 18 + (hi - v) * 7;
-    let s = '<svg viewBox="0 0 200 250" class="w-full max-w-[200px] mx-auto" font-family="Inter,system-ui,sans-serif">';
+    let s = '<svg viewBox="0 0 200 250" class="w-full max-w-[200px] mx-auto" font-family="Atkinson Hyperlegible, Inter, sans-serif">';
     s += `<rect x="86" y="12" width="20" height="${y(lo) - 6}" rx="10" fill="rgba(148,163,184,0.15)" stroke="#cbd5e1" stroke-width="2"/><circle cx="96" cy="${y(lo) + 10}" r="14" fill="#ef4444"/>`;
     for (let v = lo; v <= hi; v++) {
       const big = v % 5 === 0;
