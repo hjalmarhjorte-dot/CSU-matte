@@ -70,6 +70,9 @@
             touch-action: none;
             cursor: crosshair;
         }
+        @keyframes lsPop { from { opacity: 0; transform: scale(0.55); } to { opacity: 1; transform: none; } }
+        .ls-pop { animation: lsPop 0.45s ease-out both; transform-box: fill-box; transform-origin: center; }
+        #ls-model svg { max-height: 300px; width: 100%; height: auto; }
         #gm-stage .gm-vis svg { max-height: 420px; width: 100%; height: auto; }
         #gm-stage .iv-box svg { max-height: 460px; width: 100% !important; height: auto; }
         #math-visual .iv-box svg { max-height: none !important; width: 100% !important; height: auto !important; }
@@ -474,6 +477,11 @@
             <div id="teacher-print-area" class="scrollable-panel overflow-y-auto p-4 sm:p-5 space-y-5">
                 <div id="teacher-student-name" class="text-base font-bold text-white"></div>
                 <div id="teacher-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-emerald-400/40 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-black uppercase tracking-wider text-emerald-300">⏱️ Speltid</h3>
+                    <label class="text-xs text-slate-300 flex items-center gap-2">Speltid per rätt löst uppgift
+                        <select id="teacher-pt-select" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-xs text-white"><option value="0.5">30 sekunder</option><option value="1">1 minut</option><option value="1.5">1,5 minuter</option><option value="2">2 minuter</option><option value="3">3 minuter</option></select></label>
+                </div>
                 <div class="bg-slate-900/80 rounded-2xl p-4 border border-cyan-400/40 space-y-2">
                     <div class="flex items-center justify-between flex-wrap gap-2">
                         <h3 class="text-sm font-black uppercase tracking-wider text-cyan-300">📘 Täckning mot kursplanen</h3>
@@ -504,6 +512,47 @@
                     <h3 class="text-sm font-black uppercase tracking-wider text-cyan-300 mb-3">🚦 Trafikljusöversikt mot Lgr22 (Leitner-lådor)</h3>
                     <div id="teacher-lgr-list" class="space-y-2.5"></div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="hud-goal" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none hud-glass rounded-2xl px-4 py-2 border-2 border-amber-400/70 text-center max-w-[92vw] sm:max-w-md shadow-2xl"></div>
+
+    <!-- NY CHANS MOT BOSSEN -->
+    <div id="modal-bossretry" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="max-w-md w-full hud-glass rounded-3xl border-2 border-red-400/70 shadow-2xl p-6 text-center space-y-3">
+            <h2 id="br-title" class="font-comic text-3xl text-red-300 comic-shadow leading-tight"></h2>
+            <p class="text-slate-200 font-semibold">Ingen fara – alla hjältar förlorar ibland. Lös <b>5 uppgifter</b> så får du en ny chans mot bossen.</p>
+            <button id="br-go" class="btn-game w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-orange-500 text-white font-comic text-2xl border-2 border-white/60">NY CHANS ▶</button>
+        </div>
+    </div>
+
+    <!-- SPELTIDEN ÄR SLUT -->
+    <div id="modal-timeout" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="max-w-md w-full hud-glass rounded-3xl border-2 border-cyan-400/70 shadow-2xl p-6 text-center space-y-3">
+            <div class="text-6xl">⏱️</div>
+            <h2 class="font-comic text-3xl text-cyan-300 comic-shadow">SPELTIDEN ÄR SLUT!</h2>
+            <p class="text-slate-200 font-semibold">Lös uppgifter så får du mer speltid – <b id="pt-per">1 min</b> för varje rätt svar.</p>
+            <button id="pt-go" class="btn-game w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-comic text-2xl border-2 border-white/60">LÖS UPPGIFTER ▶</button>
+        </div>
+    </div>
+
+    <!-- MINI-LEKTION -->
+    <div id="modal-lesson" class="fixed inset-0 z-[55] hidden bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+        <div class="max-w-3xl w-full max-h-[94vh] hud-glass rounded-3xl border-2 border-fuchsia-400/70 shadow-2xl flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-white/15 bg-slate-900/75">
+                <div class="text-[11px] font-black uppercase tracking-widest text-fuchsia-300">🎬 Mini-lektion – vi gör den här tillsammans</div>
+                <h2 id="ls-title" class="font-comic text-2xl text-white comic-shadow leading-tight"></h2>
+            </div>
+            <div class="scrollable-panel overflow-y-auto p-4 space-y-3">
+                <div id="ls-prompt" class="text-base sm:text-lg font-bold text-slate-100 font-math" style="white-space:pre-line"></div>
+                <div id="ls-model" class="bg-slate-900/70 rounded-2xl p-3 border border-white/10"></div>
+                <div id="ls-steps" class="space-y-2 max-h-[34vh] overflow-y-auto"></div>
+            </div>
+            <div class="p-3 border-t border-white/15 bg-slate-900/75 flex flex-wrap gap-2 justify-end">
+                <button id="ls-replay" class="btn-game px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-sm font-bold">🔁 Se igen</button>
+                <button id="ls-next" class="btn-game px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold">⏩ Nästa steg</button>
+                <button id="ls-done" class="btn-game px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-600 text-white text-sm font-black opacity-50" disabled>✅ Jag förstår – ge mig en liknande uppgift</button>
             </div>
         </div>
     </div>
@@ -755,7 +804,9 @@
     <script src="kursplan-lgr22.js"></script>
     <script src="nivaer/interaktiv.js"></script>
     <script src="nivaer/interaktiva-uppgifter.js"></script>
+    <script src="nivaer/fixar.js"></script>
     <script src="varld.js"></script>
+    <script src="varldar.js"></script>
     <script src="kod.js"></script>
     <script src="motor.js"></script>
 </body>

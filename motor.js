@@ -522,17 +522,20 @@
             });
 
             // Reset player at (0, 0) facing North (-Z)
-            player.pos.set(worldInfo ? worldInfo.spawn.x : 0, 2.2, worldInfo ? worldInfo.spawn.z : 0);
+            applyWorldLayout(worldInfo);
+            player.pos.set(worldInfo ? worldInfo.spawn.x : 0, 2.2 + (worldInfo && worldInfo.spawn.y || 0), worldInfo ? worldInfo.spawn.z : 0);
             player.vy = 0;
             player.onGround = true;
             player.yaw = worldInfo ? worldInfo.spawn.yaw : 0;
             player.zip = null;
             if (bossFight) endBossFight();
             spawnDrones();
-            buildMission(level);
+            if (worldInfo && worldInfo.noLab) { mission = null; pendingDoor = null; } else buildMission(level);
             chase = null; pendingChase = false; document.getElementById('hud-chase').classList.add('hidden');
-            buildRadio(level);
+            if (worldInfo && worldInfo.noChase) radioLights = []; else buildRadio(level);
+            buildMission2(level);
             buildNpcs(level);
+            buildBossBeacon(level);
             if (player.swing) endSwing(0); player.mom = new THREE.Vector3();
             spawnGang();
             race = null; raceCourse = null; pendingRace = false; document.getElementById('hud-race').classList.add('hidden');
@@ -1263,6 +1266,8 @@
                 updateProgressPill();
             }
             akAfterEval();
+            ptAfterEval();
+            lsMaybe();
         }
 
         function finishMathSession() {
@@ -1272,6 +1277,7 @@
             const akT = akTouched; akTouched = []; rsSession = 0;
             if (mathMode === 'akademi') { akFinish(); return; }
             if (mathMode === 'side') { finishSideQuest(); return; }
+            if (mathMode === 'bossretry') { finishBossRetry(); return; }
             if (mathMode === 'veckans') { finishWeekly(); return; }
             if (!akSkipRoute && (mathMode === 'generator' || mathMode === 'review') && akRouteAfter(akT)) return;
             akSkipRoute = false;
@@ -1288,7 +1294,7 @@
             if (mathMode === 'refill') {
                 appState.modalOpen = false;
                 audio.playSuccess();
-                showToast(`🔋 Nätvätskan laddad: ${Math.round(save.webFluid)} / 100. ${pendingBoss ? 'Nu kommer bossen!' : bossFight ? 'Tillbaka in i striden!' : 'Ut och jaga drönare!'}`, 'bg-emerald-600/95');
+                showToast(`⏱️ Speltid: ${ptFmt(save.playSec)}. ${pendingBoss ? 'Nu kommer bossen!' : 'Ut och spela!'}`, 'bg-emerald-600/95');
                 if (pendingBoss) { const L = pendingBoss; pendingBoss = null; setTimeout(() => startBossFight(L), 900); }
                 if (pendingChase) { pendingChase = false; setTimeout(startChase, 900); }
                 if (pendingRace) { pendingRace = false; setTimeout(startRace, 900); }
@@ -1438,6 +1444,7 @@
                 const rp = race.rings[race.next].pos, ddx = (rp.x - player.pos.x) * scale, ddz = (rp.z - player.pos.z) * scale, dd = Math.hypot(ddx, ddz), mR = cx - 8;
                 ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(cx + (dd > mR ? ddx / dd * mR : ddx), cy + (dd > mR ? ddz / dd * mR : ddz), 6, 0, Math.PI * 2); ctx.fill();
             }
+            guideRadar(ctx, cx, cy, scale);
             if (gadgetOn('radar') && worldInfo) {
                 ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2); ctx.clip();
                 ctx.fillStyle = '#ef4444';
@@ -1557,6 +1564,7 @@
             akReportLines(lines);
             kpReportLines(lines);
             rsReportLines(lines);
+            lsReportLines(lines);
             lines.push('--- UPPTÄCKTA MISSUPPFATTNINGAR (UNDERLAG FÖR ARBETSBLAD) ---');
             if (save.misconceptions.length === 0) {
                 lines.push('Inga missuppfattningar loggade ännu.');
@@ -1586,7 +1594,7 @@
             return lines.join('\n');
         }
 
-        function renderTeacherDashboard() { renderTeacherDashboard0(); akRenderTeacher(); kpRenderTeacher(); rsTeacherCard(); }
+        function renderTeacherDashboard() { renderTeacherDashboard0(); akRenderTeacher(); kpRenderTeacher(); rsTeacherCard(); ptTeacherInit(); }
         function renderTeacherDashboard0() {
             document.getElementById('teacher-student-name').textContent = save.studentName ? `Elev: ${save.studentName}` : 'Elev: (namn saknas)';
             const fl = document.getElementById('teacher-flags-list');
@@ -1666,7 +1674,7 @@
         function closeNonBlockingModals() {
             stopDojo();
             if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-            ['modal-clue', 'modal-map', 'modal-log', 'modal-pin', 'modal-teacher', 'modal-victory', 'modal-math', 'modal-progress', 'modal-tool', 'modal-begrepp', 'modal-dojo', 'modal-shop', 'modal-code', 'modal-akademi', 'modal-screen', 'modal-weekly', 'modal-genomgang'].forEach(id => {
+            ['modal-clue', 'modal-map', 'modal-log', 'modal-pin', 'modal-teacher', 'modal-victory', 'modal-math', 'modal-progress', 'modal-tool', 'modal-begrepp', 'modal-dojo', 'modal-shop', 'modal-code', 'modal-akademi', 'modal-screen', 'modal-weekly', 'modal-genomgang', 'modal-timeout', 'modal-lesson', 'modal-bossretry'].forEach(id => {
                 document.getElementById(id).classList.add('hidden');
             });
             appState.modalOpen = false;
@@ -2769,10 +2777,8 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
         function refreshFluidHud() {
             const f = Math.round(save.webFluid);
             const a = document.getElementById('hud-fluid'), b = document.getElementById('hud-fluid-bar'), c = document.getElementById('hud-coins');
-            if (a) a.textContent = `🕸️ Nätvätska ${f}`;
-            if (b) { b.style.width = f + '%'; b.classList.toggle('animate-pulse', f < 10); }
+            try { ptLastHud = ''; ptHud(); } catch (e) { if (a) a.textContent = ''; }
             if (c) c.textContent = `🪙 ${save.coins}`;
-            const btn = document.getElementById('btn-refill'); if (btn) btn.classList.toggle('animate-bounce', f < WEB_SHOT_COST);
         }
         // Tre snabba uppgifter från distriktet (förfallna och svaga först)
         function startRefillSession() {
@@ -2782,7 +2788,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             mathQueue = sk.slice(0, 3).map(x => ({ level: lvl, skill: x }));
             mathDone = 0;
             appState.modalOpen = true;
-            document.getElementById('math-mode-badge').textContent = '⚡ FYLL PÅ NÄTVÄTSKA';
+            document.getElementById('math-mode-badge').textContent = '⏱️ MER SPELTID';
             document.getElementById('boss-bar').classList.add('hidden'); document.getElementById('boss-bar').classList.remove('flex');
             document.getElementById('modal-math').classList.remove('hidden');
             loadNextMathQuestion();
@@ -2866,7 +2872,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 const r1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.25), new THREE.MeshBasicMaterial({ color: 0x94a3b8 })); r1.position.y = 0.95;
                 g.add(body, ring, eye, r1);
                 scene.add(g);
-                drones.push({ g, eye, rotor: r1, cx: sp[0], cz: sp[1], rad: 5 + Math.random() * 7, h: 5 + Math.random() * 3, ph: Math.random() * 6.28, sp: 0.35 + Math.random() * 0.3, state: 'fly', vy: 0, t: 0 });
+                drones.push({ g, eye, rotor: r1, cx: sp[0], cz: sp[1], rad: 5 + Math.random() * 7, h: (sp[2] != null ? sp[2] : 5) + Math.random() * 3, ph: Math.random() * 6.28, sp: 0.35 + Math.random() * 0.3, state: 'fly', vy: 0, t: 0 });
             }
             refreshDroneHud();
         }
@@ -2892,8 +2898,12 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             weaponCd = Math.max(0, weaponCd - dt);
             if (firing && weaponCd <= 0) { if (document.pointerLockElement === canvas || keys['KeyX'] || isTouchFiring()) shootWeb(); else firing = false; }
             if (mission) updateMission(dt);
+            if (m2 && bossFight) m2End(); updateMission2(dt); updateHazards();
             updateRadio();
             updateNpcs();
+            updateGuide(dt);
+            ptTick(dt);
+            guideColors();
             if (chase) updateChase(dt);
             if (race) updateRace(dt);
             updateGang(dt);
@@ -2934,7 +2944,10 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 for (let k = 0; k < nSub && !done; k++) {
                     w.m.position.addScaledVector(w.v, dt / nSub);
                     for (const d of drones) if (d.state === 'fly' && d.g.visible && d.g.position.distanceTo(w.m.position) < (gadgetOn('magnet') ? 3.0 : 1.9)) { droneDown(d); done = true; break; }
+                    if (!done && bossFight && bossMinionHit(w.m.position)) done = true;
+                    if (!done && bossFight && bossStyleHit2(w.m.position)) done = true;
                     if (!done && bossFight && bossShotHit(w.m.position)) done = true;
+                    if (!done && m2 && m2ShotHit(w.m.position)) done = true;
                     if (!done && mission && missionShotHit(w.m.position)) done = true;
                     if (!done && chase && chaseShotHit(w.m.position)) done = true;
                     if (!done && gangShotHit(w.m.position)) done = true;
@@ -2997,12 +3010,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             if (lvl.id !== activeLevel.id) buildDistrictScene(lvl);
             closeNonBlockingModals();
             if (bossFight) endBossFight();
-            if (save.webFluid < 20) {
-                pendingBoss = lvl;
-                showToast('🕸️ Du behöver nätvätska inför striden! Lös 3 uppgifter för att fylla på först.', 'bg-amber-600/95');
-                startRefillSession();
-                return;
-            }
+            if ((save.bossRetry || {})[lvl.id]) { openBossRetry(lvl); return; }
             const B = bossFor(lvl), D = bossDifficulty(lvl);
             const shuffled = (arr) => arr.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
             const own = shuffled((lvl.skills || []).map(sk => ({ level: lvl, skill: sk })));
@@ -3013,16 +3021,19 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             const m = makeBossModel(lvl, B);
             bossLevel = lvl;
             bossFight = { lvl, B, D, m, g: m.g, hp: 100, phaseStart: 100, shield: false, shieldsDone: 0, hearts: bossHeartsMax(), inv: 0, t: 0, flash: 0,
-                nextOrb: 2.5, nextWave: 8, warned: false, orbs: [], waves: [], bombs: [], pool, state: 'fight', bombCharge: 0, waitT: 0, blockMsgT: 0 };
+                nextOrb: 2.5, nextWave: 8, warned: false, orbs: [], waves: [], bombs: [], pool, state: 'fight', bombCharge: 0, waitT: 0, blockMsgT: 0,
+                php: bossPhpMax(), phase: 1, weakT: 0, weakPending: 0, zones: [], nextZone: 6, heals: [], nextHeal: 14 };
             drones.forEach(d => { d.g.visible = false; });
-            player.pos.set(0, player.eyeHeight, 20); player.vy = 0; player.yaw = 0; player.pitch = 0.2; player.zip = null;
+            if (worldInfo && worldInfo.bossCenter) player.pos.set(BOSS_CENTER.x, player.eyeHeight, BOSS_CENTER.z + 14); else player.pos.set(0, player.eyeHeight, 20);
+            player.vy = 0; player.yaw = 0; player.pitch = 0.2; player.zip = null;
             document.getElementById('boss-hud').classList.remove('hidden');
-            refreshBossHud('Skjut nät på bossen (klick / X). Undvik de orange kloten!');
+            refreshBossHud(bossIntroText(lvl));
             audio.playError();
-            showToast(`${B.emoji} ${B.name} landar på torget!`, 'bg-red-700/95');
+            showToast(`${B.emoji} ${B.name} är här!`, 'bg-red-700/95');
         }
         function endBossFight() {
             const F = bossFight; if (!F) return;
+            bossStyleClear(F); bossStyleClear2(F); bossStyleClear3(F);
             scene.remove(F.g);
             F.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
             F.orbs.forEach(o => scene.remove(o.m)); F.waves.forEach(w => scene.remove(w.m)); F.bombs.forEach(b => scene.remove(b.m));
@@ -3032,8 +3043,8 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
         }
         function refreshBossHud(msg) {
             const F = bossFight; if (!F) return;
-            document.getElementById('bh-name').textContent = `${F.B.emoji} ${F.B.name}${F.shield ? ' 🛡️' : ''}`;
-            document.getElementById('bh-hearts').textContent = '❤️'.repeat(F.hearts) + '🖤'.repeat(Math.max(0, bossHeartsMax() - F.hearts));
+            document.getElementById('bh-name').textContent = `${F.B.emoji} ${F.B.name} · Fas ${F.phase || 1}${F.weakT > 0 ? ' ⭐' : ''}`;
+            const hh = document.getElementById('bh-hearts'); hh.textContent = `❤️ ${Math.max(0, Math.round(F.php))} HP`; hh.className = 'text-sm whitespace-nowrap font-black ' + (F.php <= 30 ? 'text-red-400 animate-pulse' : F.php <= 60 ? 'text-amber-300' : 'text-emerald-300');
             const hp = document.getElementById('bh-hp');
             hp.style.width = Math.max(0, F.hp) + '%';
             hp.className = 'h-full transition-all duration-200 ' + (F.shield ? 'bg-gradient-to-r from-sky-500 to-blue-300' : 'bg-gradient-to-r from-red-600 to-orange-400');
@@ -3041,15 +3052,14 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
         }
         function bossDamage(n) {
             const F = bossFight; if (!F || F.state === 'dying') return;
-            if (F.shield) return;
-            F.hp = Math.max(0, F.hp - n); F.flash = 0.15;
+            const mult = F.weakT > 0 ? 3 : 1;
+            F.hp = Math.max(0, F.hp - n * mult); F.flash = 0.15;
             audio.playHit();
-            if (F.shieldsDone === 0 && F.hp <= 66) { F.hp = 66; raiseShield(); }
-            else if (F.shieldsDone === 1 && F.hp <= 33) { F.hp = 33; raiseShield(); }
-            else if (F.shieldsDone === 2 && F.hp <= 12 && BOSS_MECH[F.lvl.id] && BOSS_MECH[F.lvl.id].final) { F.hp = 12; raiseShield(); }
-            else if (F.hp <= 0) {
+            if (F.phase === 1 && F.hp <= 66) { F.phase = 2; F.D = Object.assign({}, F.D, { orbEvery: F.D.orbEvery * 0.85 }); showToast(`${F.B.emoji} FAS 2! ${F.B.name} blir arg – akta dig för de röda cirklarna!`, 'bg-red-700/95'); }
+            else if (F.phase === 2 && F.hp <= 33) { F.phase = 3; F.D = Object.assign({}, F.D, { orbEvery: F.D.orbEvery * 0.85, burst: F.D.burst + 1 }); showToast(`${F.B.emoji} SISTA FASEN! Allt går snabbare – håll ut!`, 'bg-red-700/95'); }
+            if (F.hp <= 0) {
                 F.state = 'dying'; F.dieT = 1.6;
-                F.orbs.forEach(o => scene.remove(o.m)); F.orbs = []; F.waves.forEach(w => scene.remove(w.m)); F.waves = [];
+                bossClearFx(F);
                 refreshBossHud('💥 Bossen faller!');
                 return;
             }
@@ -3110,19 +3120,13 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             }
             return false;
         }
-        function bossHurtPlayer() {
+        function bossHurtPlayer(dmg) {
             const F = bossFight; if (!F || F.inv > 0 || F.state === 'dying') return;
-            F.hearts--; F.inv = 1.4;
+            F.php = Math.max(0, F.php - (dmg || 18)); F.inv = 1.0;
             const fl = document.getElementById('hurt-flash'); fl.style.opacity = '0.45'; setTimeout(() => { fl.style.opacity = '0'; }, 160);
             audio.playError();
-            if (F.hearts <= 0) {
-                F.hearts = bossHeartsMax(); F.hp = Math.max(F.hp, F.phaseStart);
-                F.orbs.forEach(o => scene.remove(o.m)); F.orbs = []; F.waves.forEach(w => scene.remove(w.m)); F.waves = [];
-                F.nextOrb = 3; F.nextWave = 8; F.inv = 2.5;
-                player.pos.set(0, player.eyeHeight, 20); player.vy = 0; player.yaw = 0; player.zip = null;
-                showToast('🕷️ Spindeln tar ett andetag! Bossen fick tillbaka lite kraft – inget du tjänat är förlorat.', 'bg-slate-700/95');
-                refreshBossHud('Nytt försök! Hoppa (mellanslag) över chockvågorna.');
-            } else refreshBossHud(`Aj! ${F.hearts} hjärtan kvar.`);
+            if (F.php <= 0) { bossLose(); return; }
+            refreshBossHud(`Aj! ${Math.round(F.php)} HP kvar.`);
         }
         function fireOrb(k) {
             const F = bossFight;
@@ -3140,6 +3144,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
             m.rotation.x = -Math.PI / 2; m.position.set(F.g.position.x, 0.25, F.g.position.z); scene.add(m);
             F.waves.push({ m, r: 1, cx: F.g.position.x, cz: F.g.position.z, hit: false });
+            F.weakPending = 1.8;
         }
         function bossWin() {
             const F = bossFight; if (!F) return;
@@ -3169,14 +3174,14 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 chain.forEach((m, k) => { const q = k / 6; m.position.set(Math.cos(a) * (2 + q * 4) + Math.sin(t * 1.7 + c) * q, -1 - q * 5 + Math.sin(t * 2.2 + c + q * 3) * 0.9 * q, Math.sin(a) * (2 + q * 4) + Math.cos(t * 1.9 + c) * q); });
             });
             F.m.shield.visible = F.shield; if (F.shield) F.m.shield.scale.setScalar(1 + Math.sin(t * 6) * 0.04);
-            F.flash -= dt; F.m.core.material.emissive.setHex(F.flash > 0 ? 0xb91c1c : 0x000000);
+            F.flash -= dt; F.m.core.material.emissive.setHex(F.flash > 0 ? 0xb91c1c : F.weakT > 0 ? (Math.sin(t * 18) > 0 ? 0xfacc15 : 0xb45309) : 0x000000);
             F.m.eye.material.color.setHex(F.shield ? 0x60a5fa : 0xef4444);
             // Klot
             const body = player.pos.clone(); body.y -= 1.1;
             for (let i = F.orbs.length - 1; i >= 0; i--) {
                 const o = F.orbs[i]; o.m.position.addScaledVector(o.v, dt); o.life -= dt;
                 let gone = o.life <= 0 || o.m.position.y < 0.3;
-                if (!gone && o.m.position.distanceTo(body) < 1.5) { bossHurtPlayer(); gone = true; }
+                if (!gone && o.m.position.distanceTo(body) < 1.5) { bossHurtPlayer(18); gone = true; }
                 if (gone) { scene.remove(o.m); F.orbs.splice(i, 1); }
             }
             // Chockvågor – hoppa över dem
@@ -3184,7 +3189,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             for (let i = F.waves.length - 1; i >= 0; i--) {
                 const w = F.waves[i]; w.r += 13 * dt; w.m.scale.set(w.r, w.r, 1); w.m.material.opacity = Math.max(0.2, 0.85 - w.r / 45);
                 const d = Math.hypot(player.pos.x - w.cx, player.pos.z - w.cz);
-                if (!w.hit && Math.abs(d - w.r) < 1.1 && feet < 0.9) { w.hit = true; bossHurtPlayer(); }
+                if (!w.hit && Math.abs(d - w.r) < 1.1 && feet < 0.9) { w.hit = true; bossHurtPlayer(25); }
                 if (w.r > 36) { scene.remove(w.m); F.waves.splice(i, 1); }
             }
             if (F.state === 'shieldwait') {
@@ -3192,6 +3197,9 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 if (F.waitT <= 0) { F.waitT = 1.8; startShieldSession(); }
                 return;
             }
+            bossExtra(dt);
+            bossStyleExtra(dt); bossStyleExtra2(dt); bossStyleExtra3(dt);
+            if (!bossHas('wave')) { F.nextWave = 99; F.warned = true; }
             F.nextOrb -= dt;
             if (F.nextOrb <= 0) { F.nextOrb = F.D.orbEvery * (0.8 + Math.random() * 0.4); for (let k = 0; k < F.D.burst; k++) fireOrb(k); }
             F.nextWave -= dt;
@@ -3654,10 +3662,10 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             C.state = 'done';
             const first = !save.chasesDone.includes(activeLevel.id);
             if (first) save.chasesDone.push(activeLevel.id);
-            const coins = first ? 20 : 8;
-            save.coins += coins; persistSave(); refreshFluidHud(); addXP(first ? 20 : 8);
+            const coins = first ? 20 : 0;
+            save.coins += coins; persistSave(); refreshFluidHud(); if (first) addXP(20);
             audio.playSuccess();
-            showToast(`📦 Bakdörren öppnas – du hittade Doc Ocks stulna energikristaller! +${coins} 🪙 och +${first ? 20 : 8} XP`, 'bg-amber-600/95');
+            showToast(first ? `📦 Bakdörren öppnas – du hittade Doc Ocks stulna energikristaller! +20 🪙 och +20 XP. Biljakten är klar ✔` : '📦 Snyggt kört! Biljakten var redan klar – belöningen får man bara en gång.', 'bg-amber-600/95');
             setTimeout(() => { if (chase === C) endChase(); }, 2500);
         }
         function updateChase(dt) {
@@ -4049,6 +4057,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
         function weaponUnlocked(W) { return teacherAllWeapons || (save.solvedTotal || 0) >= W.need; }
         function currentWeapon() { const W = WEAPONS.find(w => w.id === save.weapon); return W && weaponUnlocked(W) ? W : WEAPONS[0]; }
         function bumpSolved() {
+            ptAdd();
             const before = save.solvedTotal || 0;
             save.solvedTotal = before + 1;
             const W = WEAPONS.find(w => w.need > 0 && before < w.need && save.solvedTotal >= w.need);
@@ -5136,8 +5145,9 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
         function rsDistractors(skill, task, rightText) {
             const seen = new Set([rsKey(rightText)]), out = [];
             const addFrom = (rules) => (rules || []).forEach(r => { const k = rsKey(r[1]); if (r[1] && !seen.has(k)) { seen.add(k); out.push(r[1]); } });
+            // Bara uppgiftens egna fel: de ger olika felaktiga svar och betyder därför olika saker.
+            // (Fel från andra uppgifter kan vara samma misstag med andra ord – det förvirrar eleven.)
             addFrom(task.rules);
-            for (let i = 0; i < 8 && out.length < 4; i++) { try { addFrom(skill.generate({ niva: task.niva || 2 }).rules); } catch (e) {} }
             // Uttalanden utan siffror först – de passar alltid
             return out.sort((a, b) => (/\d/.test(a) ? 1 : 0) - (/\d/.test(b) ? 1 : 0)).slice(0, 3);
         }
@@ -5502,6 +5512,1010 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             const sentences = Math.max(1, (clean.match(/[.!?:]+(\s|$)/g) || []).length);
             return words.length ? words.length / sentences + 100 * words.filter(w => w.length > 6).length / words.length : 0;
         }
+        // =====================================================================
+        // VÄGVISNING: ett tydligt mål i taget, pil mot målet, ljuspelare i staden och blinkande minikarta
+        // Ordning i varje distrikt: ledtrådar → generatorn (matte) → biljakten → labbet → bossen → nästa distrikt
+        // =====================================================================
+        let guide = { t: 0, target: null, text: '', step: 0, steps: 5, pillar: null, ring: null, last: '' };
+        let bossBeacon = null;
+        function guideBuildPillar() {
+            if (guide.pillar || !window.THREE) return;
+            const mat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+            guide.pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 70, 16, 1, true), mat);
+            guide.ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.16, 8, 32), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            guide.ring.rotation.x = Math.PI / 2;
+            scene.add(guide.pillar, guide.ring);
+        }
+        function buildBossBeacon(level) {
+            bossBeacon = null;
+            if (!window.THREE) return;
+            const g = new THREE.Group(); g.position.set(BOSS_CENTER.x, 0, BOSS_CENTER.z);
+            const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.2, 32), new THREE.MeshStandardMaterial({ color: 0x450a0a, emissive: 0x7f1d1d, roughness: 0.5 })); pad.position.y = 0.1;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.2, 8, 40), new THREE.MeshBasicMaterial({ color: 0xef4444 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.25;
+            const B = bossFor(level);
+            const sign = textSprite(`${B.emoji} BOSSEN VÄNTAR`, '#fca5a5'); sign.scale.set(5.5, 0.95, 1); sign.position.y = 3.2;
+            g.add(pad, ring, sign); g.visible = false;
+            districtGroup.add(g);
+            bossBeacon = { g, ring, level, obj: { type: 'boss', id: 'boss_' + level.id, pos: new THREE.Vector3(BOSS_CENTER.x, 0, BOSS_CENTER.z), radarColor: '#ef4444', label: `${B.emoji} BOSSFIGHT: ${B.name} (F)`, onUse: () => startBossFight(level) }, added: false };
+        }
+        function guideTargets() {
+            const T = guideTargets0();
+            if (T && !T.total) T.total = 3 + (interactables.some(o => o.id === 'radio') ? 1 : 0) + (interactables.some(o => o.id === 'm_entry') ? 1 : 0) + (m2Obj ? 1 : 0);
+            return T;
+        }
+        function guideTargets0() {
+            const lvl = activeLevel; if (!lvl) return null;
+            const clues = interactables.filter(o => o.type === 'clue');
+            const left = clues.filter(o => !save.collectedClues.includes(o.id));
+            const gen = interactables.find(o => o.type === 'generator');
+            const radio = interactables.find(o => o.id === 'radio');
+            const mEntry = interactables.find(o => o.id === 'm_entry');
+            const done = save.completedLevels.includes(lvl.id);
+            const near = (arr) => arr.slice().sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
+            if (m2) { const tot = 3 + (radio ? 1 : 0) + (mEntry ? 1 : 0) + 1; return { step: tot - 1, total: tot, obj: m2.target ? { pos: m2.target } : null, text: m2.hud, icon: m2.def.icon }; }
+            if (left.length) return { step: 1, obj: near(left), text: `Skanna Peters ledtrådar (${clues.length - left.length}/${clues.length})`, icon: '🔍' };
+            if (!done && gen) return { step: 2, obj: gen, text: 'Hacka generatorn med matte – då öppnas vägen till bossen', icon: '⚡' };
+            let n = 2; const total = 3 + (radio ? 1 : 0) + (mEntry ? 1 : 0) + (m2Obj ? 1 : 0);
+            if (radio) { n++; if (!save.chasesDone.includes(lvl.id)) return { step: n, total, obj: radio, text: 'Gå till polisradion och stoppa Doc Ocks skåpbil', icon: '📻' }; }
+            if (mEntry) { n++; if (!save.missionsDone.includes(lvl.id)) return { step: n, total, obj: mEntry, text: 'Smyg in i Doc Ocks hemliga labb', icon: '🕳️' }; }
+            if (m2Obj) { n++; if (!m2Done(lvl.id)) return { step: n, total, obj: m2Obj, text: `${m2Def.name}: gå till den orange ringen och tryck F`, icon: m2Def.icon }; }
+            n++;
+            if (!save.bossesBeaten.includes(lvl.id) && bossBeacon) return { step: n, total, obj: bossBeacon.obj, text: `Besegra ${bossFor(lvl).name}!${(save.bossRetry || {})[lvl.id] ? ' (lös 5 uppgifter för en ny chans)' : ''}`, icon: bossFor(lvl).emoji };
+            const levels = getAllLevelsSorted(), next = levels[levels.indexOf(lvl) + 1];
+            return { step: 99, obj: null, text: next ? `Distriktet är räddat! Öppna kartan (M) och åk till ${next.districtName}` : 'Hela New York är räddat! Du är en riktig hjälte!', icon: '🗺️' };
+        }
+        function guideArrow(p) {
+            const dx = p.x - player.pos.x, dz = p.z - player.pos.z;
+            const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+            const a = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz);
+            return ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+        }
+        function updateGuide(dt) {
+            guide.t += dt;
+            const lvl = activeLevel;
+            // Bossens plats syns när generatorn är hackad
+            if (bossBeacon) {
+                const show = save.completedLevels.includes(lvl.id) && !bossFight;
+                bossBeacon.g.visible = show;
+                if (show && !bossBeacon.added) { interactables.push(bossBeacon.obj); bossBeacon.added = true; }
+                if (!show && bossBeacon.added) { interactables = interactables.filter(o => o !== bossBeacon.obj); bossBeacon.added = false; }
+                if (show) bossBeacon.ring.scale.setScalar(1 + Math.sin(guide.t * 4) * 0.06);
+            }
+            const el = document.getElementById('hud-goal');
+            if (!el) return;
+            if (bossFight || mission && mission.inside || !appState.started) { el.classList.add('hidden'); if (guide.pillar) guide.pillar.visible = guide.ring.visible = false; return; }
+            const T = guideTargets();
+            guide.target = T && T.obj ? T.obj.pos : null;
+            guideBuildPillar();
+            if (guide.pillar) {
+                const vis = !!guide.target;
+                guide.pillar.visible = guide.ring.visible = vis;
+                if (vis) {
+                    guide.pillar.position.set(guide.target.x, 35, guide.target.z);
+                    guide.pillar.material.opacity = 0.16 + 0.14 * (0.5 + 0.5 * Math.sin(guide.t * 4));
+                    guide.ring.position.set(guide.target.x, 0.3, guide.target.z);
+                    guide.ring.scale.setScalar(1 + 0.25 * (0.5 + 0.5 * Math.sin(guide.t * 4)));
+                }
+            }
+            if (!T) { el.classList.add('hidden'); return; }
+            const dist = guide.target ? Math.round(Math.hypot(guide.target.x - player.pos.x, guide.target.z - player.pos.z)) : 0;
+            const html = `<div class="text-[10px] font-black uppercase tracking-widest text-amber-300">🎯 Uppdrag ${Math.min(T.step, T.total || 5)} av ${T.total || 5}</div><div class="text-sm sm:text-base font-bold text-white leading-tight">${T.icon} ${escHtml(T.text)}</div>${guide.target ? `<div class="text-xs font-bold text-amber-200 mt-0.5">${guideArrow(guide.target)} ${dist} m – följ det gula ljuset</div>` : ''}`;
+            if (html !== guide.last) { el.innerHTML = html; guide.last = html; }
+            el.classList.remove('hidden');
+        }
+        // Blinkande ring runt målet på minikartan
+        function guideRadar(ctx, cx, cy, scale) {
+            if (!guide.target || bossFight) return;
+            const dx = (guide.target.x - player.pos.x) * scale, dz = (guide.target.z - player.pos.z) * scale, d = Math.hypot(dx, dz), maxR = cx - 9;
+            const rx = cx + (d > maxR ? dx / d * maxR : dx), ry = cy + (d > maxR ? dz / d * maxR : dz);
+            const p = 0.5 + 0.5 * Math.sin(performance.now() / 160);
+            ctx.strokeStyle = `rgba(253,224,71,${0.5 + 0.5 * p})`; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(rx, ry, 6 + 4 * p, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        // Klara uppdrag blir gröna på kartan
+        function guideColors() {
+            const lvl = activeLevel; if (!lvl) return;
+            interactables.forEach(o => {
+                if (o.id === 'radio') { o.radarColor = save.chasesDone.includes(lvl.id) ? '#10b981' : '#3b82f6'; if (save.chasesDone.includes(lvl.id)) o.label = '📻 POLISRADIO ✔ klar – kör igen för skojs skull (F)'; }
+                if (o.id === 'm_entry') o.radarColor = save.missionsDone.includes(lvl.id) ? '#10b981' : '#a855f7';
+                if (o.id === 'm2') { const ok = m2Done(lvl.id); o.radarColor = ok ? '#10b981' : '#f97316'; if (ok && m2Def) o.label = `${m2Def.icon} ${m2Def.name} ✔ klar – kör igen för skojs skull (F)`; }
+                if (o.type === 'npc') o.radarColor = npcDoneToday(o.id) ? '#10b981' : '#22c55e';
+            });
+        }
+
+        // =====================================================================
+        // SPELTID I STÄLLET FÖR NÄTVÄTSKA: varje rätt löst uppgift ger speltid (standard 1 min).
+        // Obegränsat med skott. Timern står still under bossfighter.
+        // MINI-LEKTION: efter tre fel på samma uppgift spelas en animerad genomgång upp.
+        // =====================================================================
+        const PT_MAX = 30 * 60, PT_START = 3 * 60;
+        let ptWarned = false, ptSaveT = 0, ptJust = 0, ptLastHud = '';
+        const ptFmt = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+        function ptPerTask() { const v = Number((save.settings || {}).minPerTask); return (isFinite(v) && v > 0 ? v : 1) * 60; }
+        function ptInit() { if (typeof save.playSec !== 'number' || !isFinite(save.playSec)) save.playSec = PT_START; }
+        function ptAdd() { ptInit(); const add = ptPerTask(); save.playSec = Math.min(PT_MAX, save.playSec + add); ptJust += add; ptHud(); }
+        function ptHud() {
+            ptInit();
+            const s = save.playSec, txt = `⏱️ Speltid ${ptFmt(s)}`;
+            const a = document.getElementById('hud-fluid'), b = document.getElementById('hud-fluid-bar'), btn = document.getElementById('btn-refill');
+            if (txt === ptLastHud) return;
+            ptLastHud = txt;
+            if (a) { a.textContent = txt; a.className = s <= 30 ? 'text-red-300 font-black animate-pulse text-sm' : s <= 60 ? 'text-amber-300 font-black text-sm' : 'text-cyan-200 font-black text-sm'; }
+            if (b) { b.style.width = Math.min(100, s / 600 * 100) + '%'; b.className = 'h-full rounded-full transition-all duration-300 ' + (s <= 60 ? 'bg-gradient-to-r from-red-500 to-amber-400' : 'bg-gradient-to-r from-cyan-400 to-emerald-400'); }
+            if (btn) { btn.textContent = '➕ MER TID (L)'; btn.classList.toggle('animate-bounce', s <= 30); btn.title = 'Lös uppgifter – varje rätt svar ger mer speltid'; }
+        }
+        function ptTick(dt) {
+            ptInit();
+            if (!window.__keepFluid) save.webFluid = 100;
+            if (bossFight || window.__ptOff) { ptHud(); return; }
+            save.playSec = Math.max(0, save.playSec - dt);
+            ptSaveT += dt; if (ptSaveT > 10) { ptSaveT = 0; persistSave(); }
+            if (save.playSec > 60) ptWarned = false;
+            else if (!ptWarned && save.playSec > 0) { ptWarned = true; showToast('⏱️ 1 minut speltid kvar!', 'bg-amber-600/95'); }
+            if (save.playSec <= 0) ptTimeout();
+            ptHud();
+        }
+        function ptTimeout() {
+            if (appState.modalOpen || chase && chase.state === 'stopped') return;
+            persistSave();
+            closeNonBlockingModals();
+            appState.modalOpen = true;
+            document.getElementById('pt-per').textContent = ptPerTask() >= 60 ? `${ptPerTask() / 60} min` : `${ptPerTask()} sekunder`;
+            document.getElementById('modal-timeout').classList.remove('hidden');
+        }
+        function ptAfterEval() {
+            if (!ptJust) return;
+            const fb = document.getElementById('math-feedback-box');
+            fb.innerHTML += `<div class="mt-1 text-cyan-200">⏱️ +${ptFmt(ptJust)} speltid (du har ${ptFmt(save.playSec)})</div>`;
+            ptJust = 0;
+        }
+
+        // ---------------- Mini-lektion ----------------
+        let lsTask = null, lsItems = [], lsIdx = 0, lsTimer = null;
+        function lsMaybe() {
+            if (questionLocked || !currentTask || currentAttemptNo < 3 || lsTask === currentTask) return;
+            showLesson(currentTask, currentSkillItem);
+        }
+        function showLesson(task, item) {
+            lsTask = task;
+            save.lessons = save.lessons || {};
+            save.lessons[item.skill.skillId] = (save.lessons[item.skill.skillId] || 0) + 1;
+            persistSave();
+            const ans = `${task.correctAnswer}${task.unit ? ' ' + task.unit : ''}`;
+            lsItems = [];
+            (task.hints || []).slice(0, 2).forEach(h => lsItems.push({ kind: 'hint', text: h }));
+            (task.steps || []).forEach(st => lsItems.push({ kind: 'step', text: `${st.label} ${st.answer}` }));
+            lsItems.push({ kind: 'answer', text: `Svaret är ${ans}` });
+            const model = task.modelStep || task.visualHtml || '';
+            document.getElementById('ls-title').textContent = item.skill.name;
+            document.getElementById('ls-prompt').textContent = task.prompt;
+            document.getElementById('ls-model').innerHTML = model ? `<div class="ls-model-inner">${model}</div>` : '';
+            document.getElementById('ls-model').classList.toggle('hidden', !model);
+            document.getElementById('ls-steps').innerHTML = '';
+            document.getElementById('ls-done').disabled = true;
+            document.getElementById('ls-done').classList.add('opacity-50');
+            document.getElementById('modal-lesson').classList.remove('hidden');
+            lsAnimateModel();
+            lsIdx = 0; clearInterval(lsTimer);
+            setTimeout(lsNext, 900);
+            lsTimer = setInterval(lsNext, 2600);
+        }
+        function lsAnimateModel() {
+            const box = document.querySelector('#ls-model .ls-model-inner'); if (!box) return;
+            let i = 0;
+            box.querySelectorAll('svg > *, svg g > *').forEach(el => {
+                if (el.tagName === 'defs' || el.tagName === 'g') return;
+                el.classList.remove('ls-pop'); void el.getBoundingClientRect();
+                el.style.animationDelay = (i++ * 70) + 'ms'; el.classList.add('ls-pop');
+            });
+            box.querySelectorAll(':scope > div > *:not(svg), :scope > *:not(svg)').forEach((el, k) => { el.style.animationDelay = (k * 200) + 'ms'; el.classList.add('ls-pop'); });
+        }
+        function lsNext() {
+            if (lsIdx >= lsItems.length) { clearInterval(lsTimer); const d = document.getElementById('ls-done'); d.disabled = false; d.classList.remove('opacity-50'); return; }
+            const it = lsItems[lsIdx++];
+            const col = it.kind === 'answer' ? 'bg-emerald-900/70 border-emerald-400 text-emerald-100 text-lg' : it.kind === 'step' ? 'bg-indigo-950/70 border-indigo-400/60 text-indigo-100' : 'bg-amber-950/60 border-amber-400/60 text-amber-100';
+            document.getElementById('ls-steps').insertAdjacentHTML('beforeend', `<div class="ls-pop rounded-xl border p-2.5 font-bold font-math ${col}">${it.kind === 'answer' ? '✅' : it.kind === 'step' ? `${lsIdx - (lsItems.filter(x => x.kind === 'hint').length)}.` : '💡'} ${escHtml(it.text)}</div>`);
+            const st = document.getElementById('ls-steps'); st.scrollTop = st.scrollHeight;
+            if (save.settings && save.settings.lessonVoice !== false && typeof speech !== 'undefined' && speech.say) { try { speech.say(it.text); } catch (e) {} }
+            if (lsIdx >= lsItems.length) { clearInterval(lsTimer); const d = document.getElementById('ls-done'); d.disabled = false; d.classList.remove('opacity-50'); }
+        }
+        function lsReplay() { if (lsTask) { document.getElementById('ls-steps').innerHTML = ''; lsIdx = 0; clearInterval(lsTimer); lsAnimateModel(); setTimeout(lsNext, 600); lsTimer = setInterval(lsNext, 2600); } }
+        function lsClose() {
+            clearInterval(lsTimer);
+            try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+            document.getElementById('modal-lesson').classList.add('hidden');
+            // En liknande uppgift med nya tal, lite enklare
+            akState().flow.ease = Math.max(akState().flow.ease || 0, 1);
+            mathQueue = mathQueue.filter(x => x !== currentSkillItem);
+            mathQueue.unshift(currentSkillItem);
+            loadNextMathQuestion();
+            const fb = document.getElementById('math-feedback-box');
+            fb.className = 'rounded-2xl p-3 text-xs sm:text-sm font-semibold border bg-indigo-950/70 border-indigo-400/70 text-indigo-100';
+            fb.innerHTML = '🎬 Nu provar du en liknande uppgift med nya tal. Gör som i lektionen!';
+            fb.classList.remove('hidden');
+        }
+        document.getElementById('ls-next').addEventListener('click', () => { clearInterval(lsTimer); lsNext(); if (lsIdx < lsItems.length) lsTimer = setInterval(lsNext, 2600); });
+        document.getElementById('ls-replay').addEventListener('click', lsReplay);
+        document.getElementById('ls-done').addEventListener('click', lsClose);
+        document.getElementById('pt-go').addEventListener('click', () => { document.getElementById('modal-timeout').classList.add('hidden'); appState.modalOpen = false; startRefillSession(); });
+        document.getElementById('teacher-pt-select').addEventListener('change', (e) => { save.settings = save.settings || {}; save.settings.minPerTask = Number(e.target.value); persistSave(); showToast('⏱️ Speltid per rätt uppgift ändrad.', 'bg-cyan-700/95'); });
+        function ptTeacherInit() { const s = document.getElementById('teacher-pt-select'); if (s) s.value = String((save.settings || {}).minPerTask || 1); }
+        function lsReportLines(lines) {
+            const L = save.lessons || {}, ids = Object.keys(L).sort((a, b) => L[b] - L[a]);
+            lines.push(`Mini-lektioner efter tre fel på samma uppgift: ${ids.length ? ids.slice(0, 8).map(id => { const sk = getAllLevelsSorted().flatMap(l => l.skills).concat(AK.skills).find(s => s.skillId === id); return `${sk ? sk.name : id} (${L[id]})`; }).join(', ') : 'inga'}.`);
+            lines.push('');
+        }
+
+        // =====================================================================
+        // BOSSFIGHT SOM REN ACTION: HP för både boss och spelare, tre faser, svag punkt, man kan förlora.
+        // Förlorar man krävs 5 lösta uppgifter för en ny chans.
+        // =====================================================================
+        const BOSS_PHP_BASE = 100;
+        const bossPhpMax = () => BOSS_PHP_BASE + (gadgetOn('hjarta') ? 25 : 0);
+        function bossExtra(dt) {
+            const F = bossFight; if (!F) return;
+            // Svag punkt efter chockvågen
+            if (F.weakPending > 0) { F.weakPending -= dt; if (F.weakPending <= 0) { F.weakT = 3.5; refreshBossHud('⭐ SVAG PUNKT! Kärnan lyser – 3× skada, skjut NU!'); audio.playScan(); } }
+            if (F.weakT > 0) { F.weakT -= dt; if (F.weakT <= 0) refreshBossHud('Undvik attackerna och vänta på nästa svaga punkt!'); }
+            // Fas 2–3: röda nedslagszoner – spring ur cirkeln
+            if (F.phase >= 2) {
+                F.nextZone -= dt;
+                if (F.nextZone <= 0) {
+                    F.nextZone = (F.phase >= 3 ? 4.5 : 6.5) + Math.random() * 2;
+                    const n = F.phase >= 3 ? 4 : 3;
+                    for (let k = 0; k < n; k++) {
+                        const a = Math.random() * Math.PI * 2, r = k === 0 ? 0.5 : 4 + Math.random() * 7;
+                        const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+                        const m = new THREE.Mesh(new THREE.CircleGeometry(3, 32), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.25, depthWrite: false }));
+                        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.2, z); scene.add(m);
+                        F.zones.push({ m, x, z, t: 1.4, boom: 0 });
+                    }
+                    refreshBossHud('🔴 Röda cirklar – spring ut ur dem!');
+                }
+            }
+            for (let i = F.zones.length - 1; i >= 0; i--) {
+                const Z = F.zones[i];
+                if (Z.boom > 0) { Z.boom -= dt; Z.m.material.opacity = Math.max(0, Z.boom * 2); if (Z.boom <= 0) { scene.remove(Z.m); F.zones.splice(i, 1); } continue; }
+                Z.t -= dt; Z.m.material.opacity = 0.25 + 0.5 * (1 - Z.t / 1.4) * (0.6 + 0.4 * Math.sin(F.t * 30));
+                if (Z.t <= 0) {
+                    Z.boom = 0.35; Z.m.material.color.setHex(0xfde047); Z.m.material.opacity = 0.8;
+                    if (Math.hypot(player.pos.x - Z.x, player.pos.z - Z.z) < 3 && player.pos.y - player.eyeHeight < 2.5) bossHurtPlayer(20);
+                }
+            }
+            // Hjärtan att plocka upp
+            F.nextHeal -= dt;
+            if (F.nextHeal <= 0 && F.php < bossPhpMax() && F.heals.length < 2) {
+                F.nextHeal = 15 + Math.random() * 6;
+                const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 8;
+                const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+                m.position.set(BOSS_CENTER.x + Math.cos(a) * r, 1.2, BOSS_CENTER.z + (worldInfo && worldInfo.healOff != null ? worldInfo.healOff : 18) + Math.sin(a) * r * 0.6); scene.add(m);
+                F.heals.push({ m });
+            }
+            for (let i = F.heals.length - 1; i >= 0; i--) {
+                const h = F.heals[i]; h.m.rotation.y += dt * 3; h.m.position.y = 1.2 + Math.sin(F.t * 3 + i) * 0.25;
+                if (Math.hypot(player.pos.x - h.m.position.x, player.pos.z - h.m.position.z) < 2) {
+                    scene.remove(h.m); F.heals.splice(i, 1);
+                    F.php = Math.min(bossPhpMax(), F.php + 25); audio.playSuccess(); refreshBossHud('💚 +25 HP!');
+                }
+            }
+        }
+        function bossClearFx(F) {
+            F.orbs.forEach(o => scene.remove(o.m)); F.orbs = [];
+            F.waves.forEach(w => scene.remove(w.m)); F.waves = [];
+            (F.zones || []).forEach(z => scene.remove(z.m)); F.zones = [];
+            (F.heals || []).forEach(h => scene.remove(h.m)); F.heals = [];
+        }
+        function bossLose() {
+            const F = bossFight; if (!F) return;
+            const lvl = F.lvl, B = F.B;
+            bossClearFx(F);
+            endBossFight();
+            save.bossRetry = save.bossRetry || {}; save.bossRetry[lvl.id] = true;
+            save.bossLosses = (save.bossLosses || 0) + 1;
+            persistSave();
+            audio.playError();
+            openBossRetry(lvl, `💀 ${B.emoji} ${B.name} vann den här gången!`);
+        }
+        function openBossRetry(lvl, title) {
+            closeNonBlockingModals();
+            appState.modalOpen = true;
+            const B = bossFor(lvl);
+            document.getElementById('br-title').textContent = title || `${B.emoji} Ny chans mot ${B.name}`;
+            document.getElementById('br-go').onclick = () => { document.getElementById('modal-bossretry').classList.add('hidden'); startBossRetrySession(lvl); };
+            document.getElementById('modal-bossretry').classList.remove('hidden');
+        }
+        let bossRetryLvl = null;
+        function startBossRetrySession(lvl) {
+            const now = Date.now();
+            const sk = (lvl.skills || []).slice().map(x => { const st = save.skillStats[x.skillId] || {}; return [((st.nextDue || 0) <= now ? 0 : 5) + (st.box || 0) + Math.random() * 3, x]; }).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+            if (!sk.length) { delete save.bossRetry[lvl.id]; startBossFight(lvl); return; }
+            bossRetryLvl = lvl;
+            mathMode = 'bossretry';
+            mathQueue = [0, 1, 2, 3, 4].map(k => ({ level: lvl, skill: sk[k % sk.length] }));
+            mathDone = 0;
+            appState.modalOpen = true;
+            document.getElementById('math-mode-badge').textContent = '🔁 NY CHANS – 5 UPPGIFTER';
+            document.getElementById('boss-bar').classList.add('hidden'); document.getElementById('boss-bar').classList.remove('flex');
+            document.getElementById('modal-math').classList.remove('hidden');
+            loadNextMathQuestion();
+        }
+        function finishBossRetry() {
+            appState.modalOpen = false;
+            const lvl = bossRetryLvl || activeLevel; bossRetryLvl = null;
+            if (save.bossRetry) delete save.bossRetry[lvl.id];
+            persistSave();
+            showToast('💪 Du har laddat om! Nu kör vi igen!', 'bg-emerald-600/95');
+            setTimeout(() => startBossFight(lvl), 700);
+        }
+
+        // =====================================================================
+        // DISTRIKTENS EGNA UPPDRAG (mission2) och BOSSARNAS EGNA ATTACKER
+        // =====================================================================
+        let m2 = null, m2Def = null, m2Obj = null;
+        const m2Done = (id) => (save.m2Done || []).includes(id);
+        function buildMission2(level) {
+            m2End(true); m2Def = (worldInfo && worldInfo.mission2) || null; m2Obj = null;
+            if (!m2Def) return;
+            const s = m2Def.start, g = new THREE.Group(); g.position.set(s.x, 0, s.z);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(2, 0.2, 8, 36), new THREE.MeshBasicMaterial({ color: 0xf97316 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.2;
+            const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 14, 8), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.35, depthWrite: false })); beam.position.y = 7;
+            const sign = textSprite(`${m2Def.icon} ${m2Def.name.toUpperCase()}`, '#fdba74'); sign.scale.set(5.5, 0.95, 1); sign.position.y = 3.4;
+            g.add(ring, beam, sign); districtGroup.add(g);
+            m2Obj = { type: 'm2', id: 'm2', pos: new THREE.Vector3(s.x, 0, s.z), radarColor: '#f97316', label: `${m2Def.icon} UPPDRAG: ${m2Def.name} (F)`, onUse: startMission2 };
+            interactables.push(m2Obj);
+        }
+        function m2Add(o) { scene.add(o); m2.objs.push(o); return o; }
+        function startMission2() {
+            if (m2 || bossFight || chase || mission || !m2Def) return;
+            m2 = { def: m2Def, t: m2Def.time || 0, objs: [], hud: '', target: null };
+            M2_KINDS[m2Def.kind].start(m2);
+            audio.playScan();
+            showToast(`${m2Def.icon} ${m2Def.name}: ${m2Def.intro}`, 'bg-orange-700/95');
+        }
+        function updateMission2(dt) { if (m2) M2_KINDS[m2.def.kind].update(m2, dt); }
+        function m2ShotHit(p) { return !!(m2 && M2_KINDS[m2.def.kind].shot && M2_KINDS[m2.def.kind].shot(m2, p)); }
+        function m2End(silent) { interactables = interactables.filter(o => !o.m2tmp); if (!m2) return; m2.objs.forEach(o => scene.remove(o)); m2 = null; }
+        function m2Win() {
+            const d = m2.def, lvl = activeLevel, first = !m2Done(lvl.id);
+            m2End();
+            if (first) { save.m2Done = (save.m2Done || []).concat([lvl.id]); save.coins += 25; addXP(40); }
+            persistSave(); refreshMetaHud();
+            audio.playVictory ? audio.playVictory() : audio.playSuccess();
+            showToast(first ? `🏆 ${d.icon} ${d.name} klart! +25 🪙 +40 XP` : `🏆 ${d.name} klart igen – snyggt!`, 'bg-emerald-600/95');
+        }
+        function m2Fail(msg) {
+            const d = m2.def; m2End();
+            audio.playError();
+            showToast(`${d.icon} ${msg} Gå till den orange ringen och försök igen!`, 'bg-red-700/95');
+        }
+        const feetY = () => player.pos.y - player.eyeHeight;
+        const M2_KINDS = {
+            // ---------- Takloppet: ringar uppe på taken, mot klockan ----------
+            takrace: {
+                start(m) {
+                    m.idx = 0; m.rings = m.def.course.map((c, i) => {
+                        const r = m2Add(new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.22, 8, 30), new THREE.MeshBasicMaterial({ color: i === 0 ? 0xfacc15 : 0x64748b })));
+                        r.position.set(c.x, c.y + 1.8, c.z); return r;
+                    });
+                },
+                update(m, dt) {
+                    m.t -= dt;
+                    const c = m.def.course[m.idx], r = m.rings[m.idx];
+                    r.rotation.y += dt * 2; r.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.08);
+                    m.target = new THREE.Vector3(c.x, c.y, c.z);
+                    if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 3.2 && Math.abs(feetY() - c.y) < 2.2) {
+                        r.material.color.setHex(0x10b981); r.scale.setScalar(1); audio.playScan(); m.idx++;
+                        if (m.idx >= m.def.course.length) { m2Win(); return; }
+                        m.rings[m.idx].material.color.setHex(0xfacc15);
+                        showToast(`🏙️ Ring ${m.idx}/${m.def.course.length}!`, 'bg-emerald-700/90');
+                    }
+                    m.hud = `🏙️ Takloppet · ring ${m.idx + 1} av ${m.def.course.length} · ⏱️ ${Math.ceil(m.t)} s`;
+                    if (m.t <= 0) m2Fail('Tiden tog slut!');
+                }
+            },
+            // ---------- Lyktjakten: skjut ner lyktdrönare som flyr ----------
+            lyktor: {
+                start(m) {
+                    const spots = m.def.spots.slice().sort(() => Math.random() - 0.5).slice(0, m.def.n);
+                    m.down = 0;
+                    m.lan = spots.map((s, i) => {
+                        const g = new THREE.Group();
+                        const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff3b1f }));
+                        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.25, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); top.position.y = 0.8;
+                        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); eye.position.set(0, 0, 0.7);
+                        g.add(body, top, eye); g.position.set(s.x, s.y, s.z); m2Add(g);
+                        return { g, home: new THREE.Vector3(s.x, s.y, s.z), alive: true, ph: i };
+                    });
+                },
+                update(m, dt) {
+                    m.t -= dt;
+                    const B = (worldInfo ? worldInfo.bound : 60) - 6;
+                    let near = null, nd = 1e9;
+                    m.lan.forEach(L => {
+                        if (!L.alive) { if (L.pop > 0) { L.pop -= dt; L.g.scale.setScalar(1 + (0.4 - L.pop) * 6); if (L.pop <= 0) L.g.visible = false; } return; }
+                        const p = L.g.position, dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz);
+                        if (d < 10) { p.x += dx / d * 4.2 * dt; p.z += dz / d * 4.2 * dt; }
+                        else p.lerp(L.home, Math.min(1, dt * 0.3));
+                        p.x = Math.max(-B, Math.min(B, p.x)); p.z = Math.max(-B, Math.min(B, p.z));
+                        p.y = L.home.y + Math.sin(performance.now() / 400 + L.ph) * 0.6;
+                        L.g.lookAt(player.pos.x, p.y, player.pos.z);
+                        if (d < nd) { nd = d; near = p; }
+                    });
+                    m.target = near ? near.clone() : null;
+                    m.hud = `🏮 Lyktjakten · ${m.down} av ${m.lan.length} nedskjutna · ⏱️ ${Math.ceil(m.t)} s`;
+                    if (m.t <= 0) m2Fail('Lyktorna kom undan!');
+                },
+                shot(m, p) {
+                    for (const L of m.lan) if (L.alive && L.g.position.distanceTo(p) < 1.9) {
+                        L.alive = false; L.pop = 0.4; m.down++; audio.playHit();
+                        if (m.down >= m.lan.length) setTimeout(() => { if (m2 === m) m2Win(); }, 300);
+                        return true;
+                    }
+                    return false;
+                }
+            },
+            // ---------- Skydda Spindelträdet: vågor av robotbaggar ----------
+            skydda: {
+                start(m) { m.wave = 0; m.leaks = 0; m.bugs = []; m.toSpawn = m.def.waves[0]; m.spawnT = 2; m.pause = 0; },
+                update(m, dt) {
+                    const C = m.def.center;
+                    if (m.pause > 0) { m.pause -= dt; if (m.pause <= 0) showToast(`🪲 Våg ${m.wave + 1} kommer!`, 'bg-red-700/90'); }
+                    else if (m.toSpawn > 0) {
+                        m.spawnT -= dt;
+                        if (m.spawnT <= 0) {
+                            m.spawnT = 1.3; m.toSpawn--;
+                            const s = m.def.spawns[Math.floor(Math.random() * m.def.spawns.length)];
+                            const g = new THREE.Group();
+                            const body = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshStandardMaterial({ color: 0x14532d, metalness: 0.6, roughness: 0.3 })); body.scale.set(1, 0.6, 1.3);
+                            const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), new THREE.MeshBasicMaterial({ color: 0xef4444 })); e1.position.set(0.3, 0.25, 1.05);
+                            const e2 = e1.clone(); e2.position.x = -0.3;
+                            g.add(body, e1, e2); g.position.set(s[0] + (Math.random() - 0.5) * 6, 0.6, s[1] + (Math.random() - 0.5) * 6); m2Add(g);
+                            m.bugs.push({ g, hp: 2, v: 3.2 + m.wave * 0.5 });
+                        }
+                    }
+                    for (let i = m.bugs.length - 1; i >= 0; i--) {
+                        const b = m.bugs[i], p = b.g.position, dx = C.x - p.x, dz = C.z - p.z, d = Math.hypot(dx, dz);
+                        p.x += dx / d * b.v * dt; p.z += dz / d * b.v * dt; p.y = 0.6 + Math.abs(Math.sin(performance.now() / 90 + i)) * 0.15;
+                        b.g.rotation.y = Math.atan2(dx, dz);
+                        if (d < 3) { scene.remove(b.g); m.bugs.splice(i, 1); m.leaks++; audio.playError(); if (m.leaks >= 5) { m2Fail('Baggarna gnagde på trädet för många gånger!'); return; } }
+                    }
+                    if (!m.toSpawn && !m.bugs.length && m.pause <= 0) {
+                        m.wave++;
+                        if (m.wave >= m.def.waves.length) { m2Win(); return; }
+                        m.toSpawn = m.def.waves[m.wave]; m.pause = 3; m.spawnT = 0.5;
+                    }
+                    const nb = m.bugs.slice().sort((a, b) => a.g.position.distanceTo(player.pos) - b.g.position.distanceTo(player.pos))[0];
+                    m.target = nb ? nb.g.position.clone() : new THREE.Vector3(C.x, 0, C.z);
+                    m.hud = `🌳 Våg ${Math.min(m.wave + 1, m.def.waves.length)} av ${m.def.waves.length} · baggar kvar ${m.bugs.length + m.toSpawn} · trädet tål ${5 - m.leaks} till`;
+                },
+                shot(m, p) {
+                    for (let i = 0; i < m.bugs.length; i++) { const b = m.bugs[i]; if (b.g.position.distanceTo(p) < 1.7) { b.hp -= shotDmg || 1; audio.playHit(); if (b.hp <= 0) { scene.remove(b.g); m.bugs.splice(i, 1); } return true; } }
+                    return false;
+                }
+            }
+        };
+
+        // ---------------- Bossarnas egna attacker ----------------
+        const BOSS_STYLE = { level1: ['wave'], d2_midtown: ['charge'], d3_chinatown: ['sweep'], level3: ['minions'] };
+        const bossHas = (k) => { const F = bossFight; if (F && F.lvl.id === 'level6') return k === 'tentacles' || (k === 'charge' && F.phase >= 2) || (k === 'rain' && F.phase >= 3); const st = F && BOSS_STYLE[F.lvl.id]; return st ? st.includes(k) : k === 'wave'; };
+        function bossStyleExtra(dt) {
+            const F = bossFight; if (!F || F.state === 'dying') return;
+            const bp = F.g.position;
+            // Laddning: bossen siktar och rusar rakt mot spelaren
+            if (bossHas('charge')) {
+                F.nextCharge = (F.nextCharge == null ? 4 : F.nextCharge) - dt;
+                if (!F.ch && F.nextCharge <= 0) {
+                    const from = new THREE.Vector3(bp.x, 2.2, bp.z), dir = new THREE.Vector3(player.pos.x - bp.x, 0, player.pos.z - bp.z); const L = Math.min(40, dir.length() + 8); dir.normalize();
+                    const strip = new THREE.Mesh(new THREE.PlaneGeometry(3, L), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35, depthWrite: false }));
+                    strip.rotation.x = -Math.PI / 2; strip.rotation.z = -Math.atan2(dir.x, dir.z) + Math.PI; strip.position.set(from.x + dir.x * L / 2, 0.15, from.z + dir.z * L / 2); scene.add(strip);
+                    F.ch = { t: 0, from, dir, L, strip, stage: 'aim' };
+                    refreshBossHud('🚕 Bossen siktar – spring åt sidan!');
+                }
+                if (F.ch) {
+                    const c = F.ch; c.t += dt;
+                    if (c.stage === 'aim') { bp.lerp(c.from, Math.min(1, dt * 4)); c.strip.material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(c.t * 12)); if (c.t > 1.2) { c.stage = 'dash'; c.t = 0; } }
+                    else if (c.stage === 'dash') {
+                        const s = Math.min(c.L, c.t * 32); bp.set(c.from.x + c.dir.x * s, 2.2, c.from.z + c.dir.z * s);
+                        if (Math.hypot(player.pos.x - bp.x, player.pos.z - bp.z) < 3 && feetY() < 3) bossHurtPlayer(28);
+                        if (s >= c.L) { c.stage = 'tired'; c.t = 0; scene.remove(c.strip); F.weakPending = 0.2; }
+                    } else if (c.stage === 'tired') { bp.y = 2.2; if (c.t > 3.7) { F.ch = null; F.nextCharge = (F.phase >= 3 ? 4 : 6) + Math.random() * 2; } }
+                }
+            }
+            // Eldsvep: en eldstråle sveper runt bossen – hoppa över den
+            if (bossHas('sweep')) {
+                F.nextSweep = (F.nextSweep == null ? 5 : F.nextSweep) - dt;
+                if (!F.sw && F.nextSweep <= 0) {
+                    const beam = new THREE.Mesh(new THREE.BoxGeometry(30, 0.9, 0.9), new THREE.MeshBasicMaterial({ color: 0xff6a00, transparent: true, opacity: 0.85 }));
+                    beam.geometry.translate(15, 0, 0); beam.visible = false; scene.add(beam);
+                    F.sw = { t: 0, beam, a0: Math.atan2(player.pos.z - bp.z, player.pos.x - bp.x) + Math.PI * 0.8, dirS: Math.random() < 0.5 ? 1 : -1 };
+                    refreshBossHud('🔥 Draken andas eld – HOPPA när strålen kommer!');
+                }
+                if (F.sw) {
+                    const S = F.sw; S.t += dt;
+                    bp.set(BOSS_CENTER.x, 3, BOSS_CENTER.z);
+                    if (S.t > 1.0) {
+                        S.beam.visible = true;
+                        const a = S.a0 + S.dirS * (S.t - 1) / 3.2 * Math.PI * 2 * (F.phase >= 3 ? 1.3 : 1);
+                        S.beam.position.set(bp.x, 0.9, bp.z); S.beam.rotation.y = -a;
+                        const pa = Math.atan2(player.pos.z - bp.z, player.pos.x - bp.x), dd = Math.hypot(player.pos.x - bp.x, player.pos.z - bp.z);
+                        let diff = Math.abs(((pa - a) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+                        if (dd < 30 && diff < 0.12 && feetY() < 1.4) bossHurtPlayer(22);
+                    }
+                    if (S.t > 4.2) { scene.remove(S.beam); F.sw = null; F.nextSweep = (F.phase >= 3 ? 5 : 7) + Math.random() * 2; F.weakPending = 0.2; }
+                }
+            }
+            // Kloner: små labbkloner springer mot spelaren
+            if (bossHas('minions')) {
+                F.minions = F.minions || [];
+                F.nextMin = (F.nextMin == null ? 4 : F.nextMin) - dt;
+                if (F.nextMin <= 0 && !F.minions.length) {
+                    const n = F.phase >= 3 ? 5 : F.phase >= 2 ? 4 : 3;
+                    for (let i = 0; i < n; i++) {
+                        const g = new THREE.Group();
+                        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x14532d }));
+                        b.position.y = 0.9; const e = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 5), new THREE.MeshBasicMaterial({ color: 0xef4444 })); e.position.set(0, 1.4, 0.4);
+                        g.add(b, e); const a = i / n * Math.PI * 2; g.position.set(bp.x + Math.cos(a) * 3, 0, bp.z + Math.sin(a) * 3); scene.add(g);
+                        F.minions.push({ g, v: 5 + Math.random() });
+                    }
+                    refreshBossHud('🧪 Små kloner! Skjut dem innan de når dig.');
+                }
+                for (let i = F.minions.length - 1; i >= 0; i--) {
+                    const M = F.minions[i], p = M.g.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
+                    p.x += dx / d * M.v * dt; p.z += dz / d * M.v * dt; M.g.rotation.y = Math.atan2(dx, dz);
+                    if (d < 1.4) { scene.remove(M.g); F.minions.splice(i, 1); bossHurtPlayer(12); if (!F.minions.length) { F.nextMin = 6; F.weakPending = 0.2; } }
+                }
+            }
+        }
+        function bossMinionHit(p) {
+            const F = bossFight; if (!F || !F.minions) return false;
+            for (let i = 0; i < F.minions.length; i++) if (F.minions[i].g.position.distanceTo(p) < 1.4 || new THREE.Vector3(F.minions[i].g.position.x, 0.9, F.minions[i].g.position.z).distanceTo(p) < 1.3) {
+                scene.remove(F.minions[i].g); F.minions.splice(i, 1); audio.playHit();
+                if (!F.minions.length) { F.nextMin = (F.phase >= 3 ? 4 : 6); F.weakPending = 0.2; }
+                return true;
+            }
+            return false;
+        }
+        function bossStyleClear(F) {
+            if (F.ch && F.ch.strip) scene.remove(F.ch.strip); F.ch = null;
+            if (F.sw && F.sw.beam) scene.remove(F.sw.beam); F.sw = null;
+            (F.minions || []).forEach(M => scene.remove(M.g)); F.minions = [];
+        }
+        // =====================================================================
+        // SÄSONG 2: uppdragen fånga / stiger / lasta / smyg, bossattackerna slam / rain / tentacles / paperwall,
+        // och vattenfaran (faller man av bron eller kajen börjar man om på säker mark)
+        // =====================================================================
+        const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+        const inRect = (r, x, z, pad) => x > r[0] + (pad || 0) && x < r[1] - (pad || 0) && z > r[2] + (pad || 0) && z < r[3] - (pad || 0);
+        let hzLast = null;
+        function updateHazards() {
+            const w = worldInfo; if (!w || !w.safe || player.pos.x > 300) return;
+            const x = player.pos.x, z = player.pos.z, f = feetY();
+            if (w.safe.some(r => inRect(r, x, z))) { if (f < 0.6 && w.safe.some(r => inRect(r, x, z, 1.5))) hzLast = { x, z }; return; }
+            if (f > 0.3) return;
+            const p = hzLast || w.spawn;
+            player.pos.set(p.x, player.eyeHeight + 0.1, p.z); player.vy = 0; if (player.mom) player.mom.set(0, 0, 0); if (player.hv) player.hv.set(0, 0, 0);
+            audio.playError(); showToast(w.resetMsg || 'Hoppsan! Tillbaka på säker mark.', 'bg-sky-700/95');
+        }
+        function ring2(r, color, op) { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.8, r, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op || 0.7, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }
+        function disc(r, color, op) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op || 0.3, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m; }
+        function pathAt(pts, s) {
+            const seg = []; let L = 0;
+            for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push({ a, b, l, s0: L }); L += l; }
+            s = ((s % L) + L) % L; const q = seg.find(g => s >= g.s0 && s <= g.s0 + g.l) || seg[seg.length - 1], f = (s - q.s0) / q.l;
+            return { x: q.a[0] + (q.b[0] - q.a[0]) * f, z: q.a[1] + (q.b[1] - q.a[1]) * f, dx: (q.b[0] - q.a[0]) / q.l, dz: (q.b[1] - q.a[1]) / q.l };
+        }
+        Object.assign(M2_KINDS, {
+            // ---------- Rädda lasten: spring in under fallande lådor ----------
+            fanga: {
+                start(m) { m.caught = 0; m.missed = 0; m.i = 0; m.next = 1.5; m.cur = null; },
+                update(m, dt) {
+                    const d = m.def;
+                    if (!m.cur) {
+                        m.next -= dt;
+                        if (m.next <= 0 && m.i < d.n) {
+                            let p = null;
+                            for (let k = 0; k < 40 && !p; k++) { const a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 12, x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r; if (d.safe.some(R => inRect(R, x, z, 2))) p = { x, z }; }
+                            if (!p) p = { x: player.pos.x, z: player.pos.z };
+                            const rg = m2Add(ring2(2.6, 0xfacc15, 0.9)); rg.position.set(p.x, 0.12, p.z);
+                            const sh = m2Add(disc(2.6, 0xfacc15, 0.18)); sh.position.set(p.x, 0.1, p.z);
+                            const cr = m2Add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 })));
+                            const chute = new THREE.Mesh(new THREE.SphereGeometry(2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide })); chute.position.y = 3; cr.add(chute);
+                            cr.position.set(p.x, 34, p.z);
+                            m.cur = { p, rg, sh, cr, t: 0, T: Math.max(2.6, 4 - m.i * 0.12) }; m.i++;
+                        }
+                    } else {
+                        const c = m.cur; c.t += dt; const f = Math.min(1, c.t / c.T);
+                        c.cr.position.y = 34 * (1 - f) + 0.8 * f; c.cr.rotation.y += dt;
+                        c.rg.scale.setScalar(1.4 - 0.4 * f); c.sh.material.opacity = 0.12 + 0.3 * f;
+                        if (f >= 1) {
+                            const ok = Math.hypot(player.pos.x - c.p.x, player.pos.z - c.p.z) < 2.8 && feetY() < 3;
+                            [c.rg, c.sh, c.cr].forEach(o => scene.remove(o));
+                            if (ok) { m.caught++; audio.playScan(); showToast(`📦 Fångad! ${m.caught}/${d.need}`, 'bg-emerald-700/90'); }
+                            else { m.missed++; audio.playError(); showToast(`📦 Lådan föll i floden (${m.missed}/${d.n - d.need + 1})`, 'bg-red-700/90'); }
+                            m.cur = null; m.next = 0.7;
+                            if (m.caught >= d.need) { m2Win(); return; }
+                            if (m.missed > d.n - d.need) { m2Fail('För många lådor föll i floden!'); return; }
+                        }
+                    }
+                    m.target = m.cur ? v3(m.cur.p.x, 0, m.cur.p.z) : null;
+                    m.hud = `📦 Fångade ${m.caught} av ${d.need} · tappade ${m.missed} (max ${d.n - d.need})`;
+                }
+            },
+            // ---------- Klättra före slemmet ----------
+            stiger: {
+                start(m) {
+                    m.y = 0; m.t = 0;
+                    m.slime = m2Add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })));
+                    m.slime.rotation.x = -Math.PI / 2; m.slime.position.y = -1;
+                },
+                update(m, dt) {
+                    const d = m.def, f = feetY(); m.t += dt;
+                    if (m.t > d.delay) m.y += d.rate * dt;
+                    m.slime.position.y = Math.max(-1, m.y); m.slime.material.opacity = 0.45 + 0.1 * Math.sin(m.t * 3);
+                    if (f >= d.roof.y - 0.4 && inRect(d.roof.rect, player.pos.x, player.pos.z)) { m2Win(); return; }
+                    if (m.y > 0.05 && f < m.y - 0.15) { m2Fail('Slemmet nådde dina fötter!'); return; }
+                    m.target = v3(0, d.roof.y, 0);
+                    m.hud = m.t < d.delay ? `🧗 Slemmet börjar stiga om ${Math.ceil(d.delay - m.t)} s – spring till byggställningen!` : `🧗 Slemmet ${m.y.toFixed(1)} m · du ${f.toFixed(1)} m · taket ${d.roof.y} m`;
+                }
+            },
+            // ---------- Lasta rätt: bär lådorna till piren med samma färg ----------
+            lasta: {
+                start(m) {
+                    const d = m.def; m.t = d.time; m.done = 0; m.carry = null; m.warnT = 0;
+                    m.zones = d.zones.map(z => { const pad = m2Add(disc(3.4, z.color, 0.5)); pad.position.set(z.x, 0.08, z.z); const rg = m2Add(ring2(3.6, z.color, 0.9)); rg.position.set(z.x, 0.1, z.z);
+                        const beam = m2Add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 20, 8), new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.35, depthWrite: false }))); beam.position.set(z.x, 10, z.z); return Object.assign({ rg }, z); });
+                    const order = [0, 0, 1, 1, 2, 2].sort(() => Math.random() - 0.5);
+                    m.crates = d.crates.map(([x, z], i) => {
+                        const zc = d.zones[order[i]];
+                        const mesh = m2Add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshStandardMaterial({ color: zc.color, roughness: 0.6, emissive: zc.color, emissiveIntensity: 0.25 })));
+                        mesh.position.set(x, 0.75, z);
+                        const C = { mesh, zi: order[i], done: false };
+                        C.obj = { type: 'm2crate', m2tmp: true, id: 'm2c' + i, pos: v3(x, 0, z), radarColor: '#' + new THREE.Color(zc.color).getHexString(), label: `📦 Lyft den ${zc.name} lådan (F)`, onUse: () => {
+                            if (!m2 || m2 !== m) return; if (m.carry) { showToast('Du bär redan en låda – lämna den först!', 'bg-amber-600/95'); return; }
+                            m.carry = C; interactables = interactables.filter(o => o !== C.obj); audio.playScan(); showToast(`📦 Bär den till den ${zc.name} piren!`, 'bg-sky-700/90');
+                        } };
+                        interactables.push(C.obj); return C;
+                    });
+                },
+                update(m, dt) {
+                    const d = m.def; m.t -= dt; m.warnT -= dt;
+                    if (m.carry) {
+                        const fw = v3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+                        m.carry.mesh.position.set(player.pos.x + fw.x * 1.6, player.pos.y - 0.9, player.pos.z + fw.z * 1.6); m.carry.mesh.rotation.y = player.yaw;
+                        for (let i = 0; i < m.zones.length; i++) { const z = m.zones[i];
+                            if (Math.hypot(player.pos.x - z.x, player.pos.z - z.z) < 3.8 && feetY() < 1.5) {
+                                if (i === m.carry.zi) { m.carry.done = true; m.carry.mesh.position.set(z.x + (m.done % 3 - 1) * 1.7, 0.75 + Math.floor(m.done / 3) * 1.5, z.z); m.carry = null; m.done++; audio.playScan(); showToast(`🏗️ Rätt pir! ${m.done}/6`, 'bg-emerald-700/90'); if (m.done >= 6) { m2Win(); return; } }
+                                else if (m.warnT <= 0) { m.warnT = 2; audio.playError(); showToast(`Fel pir – det här är den ${z.name}.`, 'bg-red-700/90'); }
+                            } }
+                    }
+                    m.zones.forEach(z => z.rg.scale.setScalar(1 + 0.08 * Math.sin(performance.now() / 160)));
+                    const left = m.crates.filter(c => !c.done && c !== m.carry);
+                    m.target = m.carry ? v3(m.zones[m.carry.zi].x, 0, m.zones[m.carry.zi].z) : (left.sort((a, b) => a.mesh.position.distanceTo(player.pos) - b.mesh.position.distanceTo(player.pos))[0] || {}).mesh?.position.clone() || null;
+                    m.hud = m.carry ? `🏗️ Bär lådan till den ${m.zones[m.carry.zi].name} piren · ${m.done}/6 · ⏱️ ${Math.ceil(m.t)} s` : `🏗️ Hämta en låda (F) · ${m.done}/6 lastade · ⏱️ ${Math.ceil(m.t)} s`;
+                    if (m.t <= 0) m2Fail('Fartyget fick åka utan sin last!');
+                }
+            },
+            // ---------- Smyg genom tryckeriet ----------
+            smyg: {
+                start(m) {
+                    const d = m.def; m.got = 0; m.strikes = 0; m.inv = 1.5;
+                    m.photos = d.photos.map(([x, y, z]) => { const g = m2Add(new THREE.Group()); const env = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.65), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+                        const glow = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.25, depthWrite: false })); g.add(env, glow); g.position.set(x, y + 1, z); return { g, y: y + 1, got: false }; });
+                    m.robots = d.robots.map((pts, i) => {
+                        const g = m2Add(new THREE.Group());
+                        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 2, 10), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })); body.position.y = 1;
+                        const head = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 })); head.position.y = 2.4;
+                        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); eye.position.set(0, 2.5, 0.5);
+                        g.add(body, head, eye);
+                        const spot = m2Add(disc(4.5, 0xfef08a, 0.28));
+                        return { g, eye, spot, pts, s: i * 13, v: 4 + i * 0.4, alarm: 0 };
+                    });
+                },
+                update(m, dt) {
+                    const d = m.def; m.inv -= dt;
+                    const t = performance.now() / 1000;
+                    m.photos.forEach(P => { if (P.got) return; P.g.position.y = P.y + Math.sin(t * 2.5) * 0.25; P.g.rotation.y += dt * 1.5;
+                        if (P.g.position.distanceTo(v3(player.pos.x, feetY() + 0.9, player.pos.z)) < 2) { P.got = true; scene.remove(P.g); m.got++; audio.playScan(); showToast(`📸 Foto ${m.got}/${m.photos.length}!`, 'bg-emerald-700/90'); } });
+                    if (m.got >= m.photos.length) { m2Win(); return; }
+                    for (const R of m.robots) {
+                        R.s += R.v * dt; const p = pathAt(R.pts, R.s);
+                        R.g.position.set(p.x, 0, p.z); R.g.rotation.y = Math.atan2(p.dx, p.dz);
+                        const sx = p.x + p.dx * 5, sz = p.z + p.dz * 5; R.spot.position.set(sx, 0.06, sz);
+                        R.alarm -= dt; R.spot.material.color.setHex(R.alarm > 0 ? 0xef4444 : 0xfef08a); R.eye.material.color.setHex(R.alarm > 0 ? 0xef4444 : 0xfacc15);
+                        if (m.inv <= 0 && feetY() < 3 && Math.hypot(player.pos.x - sx, player.pos.z - sz) < 4.5) {
+                            R.alarm = 1.5; m.strikes++; m.inv = 2.5; audio.playError();
+                            if (m.strikes >= d.strikes) { m2Fail('Vaktrobotarna såg dig för många gånger!'); return; }
+                            showToast(`🚨 UPPTÄCKT! (${m.strikes}/${d.strikes}) Tillbaka till hissen.`, 'bg-red-700/95');
+                            player.pos.set(d.start.x, player.eyeHeight + 0.1, d.start.z + 4); player.vy = 0; if (player.hv) player.hv.set(0, 0, 0);
+                        }
+                    }
+                    const left = m.photos.filter(P => !P.got).sort((a, b) => a.g.position.distanceTo(player.pos) - b.g.position.distanceTo(player.pos));
+                    m.target = left[0] ? v3(left[0].g.position.x, left[0].y - 1, left[0].g.position.z) : null;
+                    m.hud = `🕵️ Foton ${m.got} av ${m.photos.length} · upptäckt ${m.strikes} av ${d.strikes} – undvik ljuskäglorna`;
+                }
+            }
+        });
+        Object.assign(BOSS_STYLE, { d5_brooklyn: ['slam'], level2: ['rain'], d7_hamnen: ['tentacles'], level4: ['paperwall'] });
+        function bossStyleExtra2(dt) {
+            const F = bossFight; if (!F || F.state === 'dying') return;
+            const bp = F.g.position, f = feetY();
+            // Brotrollet: hoppar upp och landar där du står
+            if (bossHas('slam')) {
+                F.nextSlam = (F.nextSlam == null ? 4 : F.nextSlam) - dt;
+                if (!F.sl && F.nextSlam <= 0) { const mk = ring2(4.5, 0xef4444, 0.85); mk.position.set(player.pos.x, 0.15, player.pos.z); scene.add(mk); F.sl = { t: 0, stage: 'up', mk, from: bp.clone() }; refreshBossHud('🌉 Brotrollet hoppar – spring ur den röda ringen!'); }
+                if (F.sl) { const S = F.sl; S.t += dt;
+                    if (S.stage === 'up') { bp.lerp(v3(S.mk.position.x, 26, S.mk.position.z), Math.min(1, dt * 3)); if (S.t < 0.9) S.mk.position.set(player.pos.x, 0.15, player.pos.z); S.mk.scale.setScalar(1 + 0.1 * Math.sin(S.t * 20)); if (S.t > 1.7) { S.stage = 'down'; S.t = 0; } }
+                    else if (S.stage === 'down') { bp.set(S.mk.position.x, Math.max(2, 26 - S.t * 110), S.mk.position.z); if (bp.y <= 2) { S.stage = 'stuck'; S.t = 0; audio.playHit(); if (Math.hypot(player.pos.x - bp.x, player.pos.z - bp.z) < 4.5 && f < 2) bossHurtPlayer(30); scene.remove(S.mk); S.wave = ring2(1, 0xfbbf24, 0.8); S.wave.position.set(bp.x, 0.2, bp.z); scene.add(S.wave); F.weakPending = 0.2; } }
+                    else { bp.y = 2; if (S.wave) { S.wave.scale.setScalar(1 + S.t * 14); S.wave.material.opacity = Math.max(0, 0.8 - S.t); }
+                        if (S.t > 3.6) { if (S.wave) scene.remove(S.wave); F.sl = null; F.nextSlam = (F.phase >= 3 ? 3.5 : 5) + Math.random() * 2; } }
+                }
+            }
+            // Tornhackaren: tegelregn från himlen
+            if (bossHas('rain')) {
+                F.nextRain = (F.nextRain == null ? 4 : F.nextRain) - dt; F.bricks = F.bricks || [];
+                if (F.nextRain <= 0 && F.rainT == null) { F.rainT = F.phase >= 3 ? 5 : 4; F.rainEvery = 0; refreshBossHud('🧱 Tegelregn! Håll dig undan skuggorna.'); }
+                if (F.rainT != null) { F.rainT -= dt; F.rainEvery -= dt;
+                    if (F.rainEvery <= 0) { F.rainEvery = F.phase >= 3 ? 0.18 : 0.26; const a = Math.random() * Math.PI * 2, r = Math.random() < 0.3 ? 0 : 2 + Math.random() * 12;
+                        const x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r, sh = disc(1.9, 0x000000, 0.45); sh.position.set(x, 0.1, z); scene.add(sh);
+                        const br = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x9a3412 })); br.position.set(x, 30, z); scene.add(br); F.bricks.push({ x, z, sh, br, t: 0 }); }
+                    if (F.rainT <= 0) { F.rainT = null; F.nextRain = (F.phase >= 3 ? 4 : 6) + Math.random() * 2; F.weakPending = 1.2; } }
+                for (let i = F.bricks.length - 1; i >= 0; i--) { const b = F.bricks[i]; b.t += dt; b.br.position.y = 30 - b.t * 27; b.br.rotation.x += dt * 6; b.sh.material.opacity = 0.2 + 0.4 * Math.min(1, b.t);
+                    if (b.br.position.y <= 0.4) { if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.9 && f < 2.5) bossHurtPlayer(14); scene.remove(b.br); scene.remove(b.sh); F.bricks.splice(i, 1); } }
+            }
+            // Hamnkraken: tentakler skjuter upp ur marken (skjut dem!)
+            if (bossHas('tentacles')) {
+                F.nextTent = (F.nextTent == null ? 4 : F.nextTent) - dt; F.tents = F.tents || [];
+                if (F.nextTent <= 0 && !F.tents.length) {
+                    const n = F.phase >= 3 ? 5 : F.phase >= 2 ? 4 : 3;
+                    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 4 + Math.random() * 8, x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r;
+                        const rip = ring2(1.8, 0xa855f7, 0.9); rip.position.set(x, 0.15, z); scene.add(rip);
+                        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, 8, 10), new THREE.MeshStandardMaterial({ color: 0x7e22ce, emissive: 0x3b0764, roughness: 0.6 })); m.position.set(x, -4, z); scene.add(m);
+                        F.tents.push({ x, z, rip, m, t: 0, hp: 3 }); }
+                    refreshBossHud('🐙 Tentakler! Spring undan ringarna – skjut tentaklerna för att öppna svaga punkten.');
+                }
+                for (let i = F.tents.length - 1; i >= 0; i--) { const T = F.tents[i]; T.t += dt;
+                    if (T.t < 1.1) T.rip.scale.setScalar(1 + 0.3 * Math.sin(T.t * 18));
+                    else { if (T.rip.parent) scene.remove(T.rip); T.m.position.y = Math.min(4, -4 + (T.t - 1.1) * 40); T.m.rotation.z = Math.sin(T.t * 3 + i) * 0.15;
+                        if (Math.hypot(player.pos.x - T.x, player.pos.z - T.z) < 1.6 && f < 7) bossHurtPlayer(18); }
+                    if (T.t > 6) { scene.remove(T.m); scene.remove(T.rip); F.tents.splice(i, 1); if (!F.tents.length) F.nextTent = (F.phase >= 3 ? 3.5 : 5); } }
+            }
+            // Tryckpress-golemen: tidningsväggar rullar över golvet – hitta luckan
+            if (bossHas('paperwall')) {
+                F.nextWall = (F.nextWall == null ? 4 : F.nextWall) - dt; F.walls = F.walls || [];
+                if (F.nextWall <= 0 && !F.walls.length) {
+                    const n = F.phase >= 3 ? 2 : 1;
+                    for (let i = 0; i < n; i++) {
+                        const axis = Math.random() < 0.5 ? 'x' : 'z', dir = Math.random() < 0.5 ? 1 : -1, gap = -10 + Math.random() * 20, len = 44, G = 6;
+                        const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.9 });
+                        const a = (gap - G / 2) - (-len / 2), b = len / 2 - (gap + G / 2);
+                        const s1 = new THREE.Mesh(new THREE.BoxGeometry(a, 4, 1.2), mat); s1.position.set(-len / 2 + a / 2, 2, 0);
+                        const s2 = new THREE.Mesh(new THREE.BoxGeometry(b, 4, 1.2), mat); s2.position.set(gap + G / 2 + b / 2, 2, 0);
+                        const gm = new THREE.Mesh(new THREE.PlaneGeometry(G, 4), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })); gm.position.set(gap, 2, 0);
+                        g.add(s1, s2, gm); if (axis === 'x') g.rotation.y = Math.PI / 2; scene.add(g);
+                        F.walls.push({ g, axis, dir, gap, G, pos: -dir * (24 + i * 14), v: F.phase >= 3 ? 9 : 7 });
+                    }
+                    refreshBossHud('📰 Tidningsvägg! Ställ dig i den gröna luckan.');
+                }
+                for (let i = F.walls.length - 1; i >= 0; i--) { const Wl = F.walls[i]; Wl.pos += Wl.dir * Wl.v * dt;
+                    const along = Wl.axis === 'z' ? player.pos.z - BOSS_CENTER.z : player.pos.x - BOSS_CENTER.x, lat = Wl.axis === 'z' ? player.pos.x - BOSS_CENTER.x : -(player.pos.z - BOSS_CENTER.z);
+                    if (Wl.axis === 'z') Wl.g.position.set(BOSS_CENTER.x, 0, BOSS_CENTER.z + Wl.pos); else Wl.g.position.set(BOSS_CENTER.x + Wl.pos, 0, BOSS_CENTER.z);
+                    if (Math.abs(along - Wl.pos) < 1.1 && Math.abs(lat) < 22 && Math.abs(lat - Wl.gap) > Wl.G / 2 - 0.4 && f < 4) bossHurtPlayer(22);
+                    if (Math.abs(Wl.pos) > 26 && Math.sign(Wl.pos) === Wl.dir) { scene.remove(Wl.g); F.walls.splice(i, 1); if (!F.walls.length) { F.nextWall = (F.phase >= 3 ? 4 : 6); F.weakPending = 0.2; } } }
+            }
+        }
+        function bossStyleHit2(p) {
+            const F = bossFight; if (!F || !F.tents) return false;
+            for (const T of F.tents) if (T.t > 1.3 && T.hp > 0 && Math.hypot(p.x - T.x, p.z - T.z) < 1.4 && p.y < 8) {
+                T.hp--; audio.playHit(); T.m.material.emissive.setHex(0xf0abfc); setTimeout(() => T.m.material.emissive.setHex(0x3b0764), 120);
+                if (T.hp <= 0) { T.t = 6.1; F.weakPending = 0.2; }
+                return true;
+            }
+            return false;
+        }
+        function bossStyleClear2(F) {
+            if (F.sl) { scene.remove(F.sl.mk); if (F.sl.wave) scene.remove(F.sl.wave); } F.sl = null;
+            (F.bricks || []).forEach(b => { scene.remove(b.br); scene.remove(b.sh); }); F.bricks = []; F.rainT = null;
+            (F.tents || []).forEach(T => { scene.remove(T.m); scene.remove(T.rip); }); F.tents = [];
+            (F.walls || []).forEach(w => scene.remove(w.g)); F.walls = [];
+        }
+        const BOSS_TIPS = {
+            wave: 'Skjut nät på bossen! Undvik kloten och hoppa över chockvågorna – efter en våg lyser den svaga punkten.',
+            charge: 'Bossen siktar och rusar rakt mot dig – spring åt sidan när strimman lyser. Efter rusningen är den trött: skjut!',
+            sweep: 'Eldstrålen sveper runt gården – hoppa över den! Efter svepet lyser den svaga punkten.',
+            minions: 'Skjut de små klonerna innan de når dig – när alla är borta lyser bossens svaga punkt.',
+            slam: 'Brotrollet hoppar upp och landar där du står – spring ur den röda ringen! Efter landningen sitter det fast: skjut!',
+            rain: 'Tegel regnar från himlen – håll dig borta från skuggorna. Efter regnet lyser den svaga punkten.',
+            tentacles: 'Tentakler skjuter upp där ringarna syns – spring undan och skjut ner en tentakel för att öppna svaga punkten.',
+            paperwall: 'Tidningsväggar rullar över golvet – ställ dig i den gröna luckan. När väggen passerat lyser den svaga punkten.'
+        };
+        function bossIntroText(lvl) { const st = BOSS_STYLE[lvl.id]; return BOSS_TIPS[st ? st[0] : 'wave'] || BOSS_TIPS.wave; }
+        // =====================================================================
+        // SÄSONG 3: uppdragen guldrush / spana / berg / reaktor, bossattackerna spiral / rolling / carousel och finalen
+        // =====================================================================
+        Object.assign(M2_KINDS, {
+            // ---------- Guldrushen: plocka fler mynt än Börshajens robotar ----------
+            guldrush: {
+                start(m) {
+                    const d = m.def; m.me = 0; m.them = 0;
+                    const coinM = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.2, emissive: 0xa16207, emissiveIntensity: 0.6 });
+                    m.coins = d.coins.map(([x, z]) => { const c = m2Add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.15, 18), coinM)); c.rotation.x = Math.PI / 2; c.position.set(x, 1.1, z); return { c, x, z, taken: false }; });
+                    m.rivals = d.rivals.map(([x, z]) => { const g = m2Add(new THREE.Group());
+                        const b = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.7, roughness: 0.3 }));
+                        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.2, 4), new THREE.MeshStandardMaterial({ color: 0x115e59 })); fin.position.y = 0.9;
+                        const e = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 5), new THREE.MeshBasicMaterial({ color: 0xef4444 })); e.position.set(0, 0.2, 0.75);
+                        g.add(b, fin, e); g.position.set(x, 5, z); return { g, e, stun: 0, v: 4.2 }; });
+                },
+                update(m, dt) {
+                    const d = m.def, t = performance.now() / 1000;
+                    m.coins.forEach(C => { if (C.taken) return; C.c.rotation.z += dt * 3; C.c.position.y = 1.1 + Math.sin(t * 3 + C.x) * 0.15;
+                        if (Math.hypot(player.pos.x - C.x, player.pos.z - C.z) < 1.8 && feetY() < 2.5) { C.taken = true; scene.remove(C.c); m.me++; audio.playScan(); } });
+                    for (const R of m.rivals) {
+                        R.stun -= dt; R.e.material.color.setHex(R.stun > 0 ? 0x64748b : 0xef4444);
+                        if (R.stun > 0) { R.g.rotation.y += dt * 8; continue; }
+                        const free = m.coins.filter(C => !C.taken); if (!free.length) break;
+                        const tg = free.sort((a, b) => Math.hypot(a.x - R.g.position.x, a.z - R.g.position.z) - Math.hypot(b.x - R.g.position.x, b.z - R.g.position.z))[0];
+                        const dx = tg.x - R.g.position.x, dz = tg.z - R.g.position.z, dd = Math.hypot(dx, dz);
+                        R.g.position.x += dx / dd * R.v * dt; R.g.position.z += dz / dd * R.v * dt; R.g.position.y = dd < 3 ? Math.max(1.4, R.g.position.y - dt * 6) : Math.min(5, R.g.position.y + dt * 4);
+                        R.g.rotation.y = Math.atan2(dx, dz);
+                        if (dd < 1.2) { tg.taken = true; scene.remove(tg.c); m.them++; }
+                    }
+                    if (m.me >= d.need) { m2Win(); return; }
+                    if (m.them >= d.rivalWin || !m.coins.some(C => !C.taken)) { m2Fail('Börshajens robotar tog för många mynt!'); return; }
+                    const free = m.coins.filter(C => !C.taken).sort((a, b) => Math.hypot(a.x - player.pos.x, a.z - player.pos.z) - Math.hypot(b.x - player.pos.x, b.z - player.pos.z));
+                    m.target = free[0] ? v3(free[0].x, 0, free[0].z) : null;
+                    m.hud = `🪙 Du ${m.me} av ${d.need} · Robotarna ${m.them} av ${d.rivalWin} – skjut dem för att stoppa dem!`;
+                },
+                shot(m, p) { for (const R of m.rivals) if (R.g.position.distanceTo(p) < 1.6) { R.stun = 3; audio.playHit(); return true; } return false; }
+            },
+            // ---------- Spionjakten: signalmätare, varmt och kallt ----------
+            spana: {
+                start(m) {
+                    const d = m.def; m.t = d.time; m.found = 0;
+                    m.bots = d.bots.map(([x, z]) => { const g = m2Add(new THREE.Group());
+                        const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.9), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.7 }));
+                        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0x94a3b8 })); ant.position.y = 0.75;
+                        const led = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 })); led.position.y = 1.2;
+                        g.add(b, ant, led); g.position.set(x, 0.3, z); g.visible = false; return { g, led, x, z, found: false }; });
+                },
+                update(m, dt) {
+                    const d = m.def; m.t -= dt;
+                    let best = 1e9;
+                    m.bots.forEach(Bt => { if (Bt.found) return; const dd = Math.hypot(player.pos.x - Bt.x, player.pos.z - Bt.z); best = Math.min(best, dd);
+                        Bt.g.visible = dd < 9; Bt.led.visible = Math.floor(performance.now() / 250) % 2 === 0;
+                        if (dd < 2.6 && feetY() < 2) { Bt.found = true; scene.remove(Bt.g); m.found++; audio.playScan(); showToast(`📡 Spionrobot fångad! ${m.found}/${m.bots.length}`, 'bg-emerald-700/90'); } });
+                    if (m.found >= m.bots.length) { m2Win(); return; }
+                    if (m.t <= 0) { m2Fail('Spionrobotarna hann skicka sina bilder!'); return; }
+                    const bars = best < 6 ? 5 : best < 12 ? 4 : best < 22 ? 3 : best < 35 ? 2 : 1;
+                    m.signal = bars; m.target = null;
+                    if (bars !== m.lastBars) { m.lastBars = bars; if (bars >= 4) audio.playScan(); }
+                    m.hud = `📡 Signal ${'▮'.repeat(bars)}${'▯'.repeat(5 - bars)} ${['', 'iskallt', 'kallt', 'ljummet', 'varmt', 'HETT!'][bars]} · ${m.found}/${m.bots.length} fångade · ⏱️ ${Math.ceil(m.t)} s`;
+                }
+            },
+            // ---------- Berg-och-dalbanan: åk och skjut ----------
+            berg: {
+                start(m) {
+                    const d = m.def; m.u = 0; m.hits = 0;
+                    m.curve = new THREE.CatmullRomCurve3(d.track.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true);
+                    m.cart = m2Add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 3), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4 })));
+                    m.balls = d.targets.map(([x, y, z], i) => { const g = m2Add(new THREE.Group());
+                        const bl = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshStandardMaterial({ color: [0xef4444, 0xa855f7, 0x22c55e, 0x3b82f6][i % 4], roughness: 0.3, emissive: 0x111111 }));
+                        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a })); eye.position.z = 0.9;
+                        g.add(bl, eye); g.position.set(x, y, z); return { g, alive: true, y, ph: i }; });
+                    const tg0 = m.curve.getTangentAt(0); player.yaw = Math.atan2(-tg0.x, -tg0.z); player.pitch = -0.1;
+                },
+                update(m, dt) {
+                    const d = m.def;
+                    m.u = Math.min(1, m.u + dt / d.time);
+                    const p = m.curve.getPointAt(m.u % 1), tg = m.curve.getTangentAt(m.u % 1);
+                    m.cart.position.set(p.x, p.y + 0.5, p.z); m.cart.rotation.y = Math.atan2(tg.x, tg.z);
+                    player.pos.set(p.x, p.y + 1 + player.eyeHeight, p.z); player.vy = 0; player.onGround = true; if (player.hv) player.hv.set(0, 0, 0); if (player.mom) player.mom.set(0, 0, 0);
+                    m.balls.forEach(B => { if (B.alive) { B.g.position.y = B.y + Math.sin(performance.now() / 500 + B.ph) * 0.6; B.g.lookAt(player.pos); } else if (B.pop > 0) { B.pop -= dt; B.g.scale.setScalar(1 + (0.3 - B.pop) * 8); if (B.pop <= 0) B.g.visible = false; } });
+                    m.target = null;
+                    m.hud = `🎢 Träffar ${m.hits} av ${d.need} · ballonger kvar ${m.balls.filter(B => B.alive).length} · ${Math.round(m.u * 100)} % av banan`;
+                    if (m.u >= 1) {
+                        const s = d.start; player.pos.set(s.x + 3, player.eyeHeight + 0.1, s.z + 3); player.vy = 0;
+                        if (m.hits >= d.need) m2Win(); else m2Fail(`Du träffade ${m.hits} – det behövs ${d.need}.`);
+                    }
+                },
+                shot(m, p) { for (const B of m.balls) if (B.alive && B.g.position.distanceTo(p) < 1.7) { B.alive = false; B.pop = 0.3; m.hits++; audio.playHit(); return true; } return false; }
+            },
+            // ---------- Reaktorn: minnesordning på plattorna ----------
+            reaktor: {
+                start(m) {
+                    const d = m.def; m.round = 0; m.miss = 0;
+                    m.pads = d.pads.map(P => { const disc0 = m2Add(disc(3, P.color, 0.25)); disc0.position.set(P.x, 0.06, P.z); const rg = m2Add(ring2(3.2, P.color, 0.9)); rg.position.set(P.x, 0.08, P.z);
+                        const beam = m2Add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }))); beam.position.set(P.x, 7, P.z);
+                        return Object.assign({ disc: disc0, beam }, P); });
+                    this.newRound(m);
+                },
+                newRound(m) { const n = m.def.rounds[m.round]; m.seq = []; for (let i = 0; i < n; i++) { let r; do { r = Math.floor(Math.random() * 4); } while (i && r === m.seq[i - 1]); m.seq.push(r); } this.show(m); },
+                show(m) { m.state = 'show'; m.st = -0.8; m.pos = 0; m.on = -1; },
+                update(m, dt) {
+                    const d = m.def;
+                    m.pads.forEach((P, i) => { const lit = m.on === i; P.beam.material.opacity = lit ? 0.45 : 0; P.disc.material.opacity = lit ? 0.85 : 0.25; });
+                    if (m.state === 'show') {
+                        m.st += dt; const step = 0.95, k = Math.floor(m.st / step), inStep = m.st - k * step;
+                        m.on = m.st >= 0 && k < m.seq.length && inStep < 0.7 ? m.seq[k] : -1;
+                        if (m.on >= 0 && m.lastOn !== k) { m.lastOn = k; audio.playScan(); }
+                        if (m.st >= 0 && k >= m.seq.length) { m.state = 'input'; m.pos = 0; m.onPad = -1; m.lastOn = -1; }
+                        m.hud = `☢️ Runda ${m.round + 1} av ${d.rounds.length} · titta noga på plattorna…`;
+                    } else {
+                        const pi = m.pads.findIndex(P => Math.hypot(player.pos.x - P.x, player.pos.z - P.z) < 3 && feetY() < 1.2);
+                        m.on = pi;
+                        if (pi >= 0 && pi !== m.onPad) {
+                            if (pi === m.seq[m.pos]) { m.pos++; audio.playScan();
+                                if (m.pos >= m.seq.length) { m.round++; if (m.round >= d.rounds.length) { m2Win(); return; } showToast(`☢️ Rätt kod! Runda ${m.round + 1} – nu ${d.rounds[m.round]} steg.`, 'bg-emerald-700/90'); this.newRound(m); }
+                            } else { m.miss++; audio.playError(); if (m.miss >= d.maxMiss) { m2Fail('Reaktorn larmar – fel kod för många gånger!'); return; } showToast(`Fel platta! (${m.miss}/${d.maxMiss}) Titta igen.`, 'bg-red-700/90'); this.show(m); }
+                        }
+                        m.onPad = pi;
+                        if (m.state === 'input') m.hud = `☢️ Runda ${m.round + 1} av ${d.rounds.length} · steg ${m.pos + 1} av ${m.seq.length} – spring till plattorna i rätt ordning · fel ${m.miss}/${d.maxMiss}`;
+                    }
+                    m.target = null;
+                }
+            }
+        });
+        Object.assign(BOSS_STYLE, { d9_wallstreet: ['spiral'], d10_queens: ['rolling'], level5: ['carousel'], level6: ['final'] });
+        Object.assign(BOSS_TIPS, {
+            spiral: 'Börshajen sprutar guldkulor i en spiral – leta upp luckorna och spring igenom. Efter spiralen lyser den svaga punkten.',
+            rolling: 'Glob-golemen rullar jätteklot mot dig – kliv åt sidan, de går inte att hoppa över! Efter kloten lyser den svaga punkten.',
+            carousel: 'Karusellarmarna snurrar runt kraken – spring med i luckan mellan armarna. När karusellen stannar lyser den svaga punkten.',
+            final: 'Doctor Octopus! Tentakler i fas 1, rusningar i fas 2 och tegelregn i fas 3. Använd allt du lärt dig!'
+        });
+        function bossStyleExtra3(dt) {
+            const F = bossFight; if (!F || F.state === 'dying') return;
+            const bp = F.g.position, f = feetY();
+            F.shots3 = F.shots3 || [];
+            // Börshajen: spiral av guldkulor
+            if (bossHas('spiral')) {
+                F.nextSp = (F.nextSp == null ? 4 : F.nextSp) - dt;
+                if (F.nextSp <= 0 && F.spT == null) { F.spT = F.phase >= 3 ? 5 : 4; F.spA = Math.random() * 6; F.spE = 0; refreshBossHud('🦈 Guldspiral! Spring genom luckorna.'); }
+                if (F.spT != null) { F.spT -= dt; F.spE -= dt;
+                    if (F.spE <= 0) { F.spE = 0.11; const arms = F.phase >= 2 ? 3 : 2;
+                        for (let a = 0; a < arms; a++) { const ang = F.spA + a * Math.PI * 2 / arms, m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+                            m.position.set(BOSS_CENTER.x, 1.5, BOSS_CENTER.z); scene.add(m); F.shots3.push({ m, vx: Math.cos(ang) * 11, vz: Math.sin(ang) * 11, t: 0 }); }
+                        F.spA += 0.32; }
+                    if (F.spT <= 0) { F.spT = null; F.nextSp = (F.phase >= 3 ? 4 : 6) + Math.random() * 2; F.weakPending = 1.0; } }
+            }
+            // Glob-golemen: rullande klot
+            if (bossHas('rolling')) {
+                F.nextRoll = (F.nextRoll == null ? 4 : F.nextRoll) - dt;
+                if (F.nextRoll <= 0) { const n = F.phase >= 3 ? 5 : 3, base = Math.atan2(player.pos.z - BOSS_CENTER.z, player.pos.x - BOSS_CENTER.x);
+                    for (let i = 0; i < n; i++) { const ang = base + (i - (n - 1) / 2) * 0.32, m = new THREE.Mesh(new THREE.SphereGeometry(2, 14, 10), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4, wireframe: i % 2 === 1 }));
+                        const sx = BOSS_CENTER.x - Math.cos(ang) * 6, sz = BOSS_CENTER.z - Math.sin(ang) * 6; m.position.set(sx, 2, sz); scene.add(m); F.shots3.push({ m, vx: Math.cos(ang) * 14, vz: Math.sin(ang) * 14, t: 0, r: 2.6, roll: true, dmg: 25 }); }
+                    F.nextRoll = (F.phase >= 3 ? 4.5 : 6) + Math.random() * 1.5; F.weakPending = 3.2; refreshBossHud('🌐 Jätteklot! Kliv åt sidan.'); }
+            }
+            // Karusellkraken: snurrande armar
+            if (bossHas('carousel')) {
+                F.nextCar = (F.nextCar == null ? 4 : F.nextCar) - dt;
+                if (F.nextCar <= 0 && !F.car) { const arms = F.phase >= 3 ? 4 : 3, g = new THREE.Group(); g.position.set(BOSS_CENTER.x, 0, BOSS_CENTER.z);
+                    const balls = []; for (let a = 0; a < arms; a++) for (let r = 4; r <= 22; r += 2.2) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: [0xf472b6, 0xfacc15, 0x38bdf8, 0xa3e635][a] })); const ang = a / arms * Math.PI * 2; m.position.set(Math.cos(ang) * r, 1.5, Math.sin(ang) * r); g.add(m); balls.push(m); }
+                    scene.add(g); F.car = { g, balls, t: 0, v: (Math.random() < 0.5 ? 1 : -1) * (F.phase >= 3 ? 1.1 : 0.8) }; refreshBossHud('🎠 Karusellen snurrar! Spring med i luckan.'); }
+                if (F.car) { const C = F.car; C.t += dt; C.g.rotation.y += C.v * dt * Math.min(1, C.t / 1.2);
+                    if (C.t > 1.2) for (const m of C.balls) { const w = m.getWorldPosition(new THREE.Vector3()); if (Math.hypot(player.pos.x - w.x, player.pos.z - w.z) < 1.5 && f < 2.6) { bossHurtPlayer(16); break; } }
+                    if (C.t > 7) { scene.remove(C.g); F.car = null; F.nextCar = (F.phase >= 3 ? 3.5 : 5) + Math.random() * 2; F.weakPending = 0.2; } }
+            }
+            for (let i = F.shots3.length - 1; i >= 0; i--) { const S = F.shots3[i]; S.t += dt; S.m.position.x += S.vx * dt; S.m.position.z += S.vz * dt; if (S.roll) S.m.rotation.x += dt * 7;
+                const r = S.r || 1.1; if (Math.hypot(player.pos.x - S.m.position.x, player.pos.z - S.m.position.z) < r && f < (S.roll ? 3.6 : 2.4)) { bossHurtPlayer(S.dmg || 12); if (!S.roll) { scene.remove(S.m); F.shots3.splice(i, 1); continue; } }
+                if (S.t > 4.5) { scene.remove(S.m); F.shots3.splice(i, 1); } }
+        }
+        function bossStyleClear3(F) {
+            (F.shots3 || []).forEach(S => scene.remove(S.m)); F.shots3 = []; F.spT = null;
+            if (F.car) scene.remove(F.car.g); F.car = null;
+        }
+
+        // Distriktets egen planlösning: bossarena, NPC:er, gäng, himmel
+        let wlDef = null;
+        function applyWorldLayout(wi) {
+            if (!wlDef) wlDef = { mEntry: { x: M_ENTRY.x, z: M_ENTRY.z }, radio: { x: RADIO.x, z: RADIO.z }, boss: { x: BOSS_CENTER.x, z: BOSS_CENTER.z }, npc: NPC_SPOTS.map(o => ({ x: o.x, z: o.z })), gang: GANG_LINES.map(a => a.slice()) };
+            const w = wi || {}, set = (o, src) => { o.x = src.x; o.z = src.z; };
+            set(BOSS_CENTER, w.bossCenter || wlDef.boss); set(M_ENTRY, w.mEntry || wlDef.mEntry); set(RADIO, w.radioPos || wlDef.radio);
+            const npc = w.npcSpots || wlDef.npc; NPC_SPOTS.forEach((o, i) => set(o, npc[i % npc.length]));
+            GANG_LINES.length = 0; (w.gangLines || wlDef.gang).forEach(a => GANG_LINES.push(a.slice()));
+            const sky = w.sky || { bg: 0x091024, fog: 0x0b1530, density: 0.0052 };
+            scene.background = new THREE.Color(sky.bg); scene.fog = new THREE.FogExp2(sky.fog, sky.density);
+        }
+
         window.onload = function() {
             buildDistrictScene(getAllLevelsSorted()[0]);
             animate();

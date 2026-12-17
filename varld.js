@@ -257,6 +257,8 @@
     cars = []; spinners = []; blinkers = []; reserved.length = 0; radarRects.length = 0; zipMeshes.length = 0;
     const M = mats(LV);
     carMats = { body: new T.BoxGeometry(2.2, 1.0, 4.4), cab: new T.BoxGeometry(1.9, 0.8, 2.2), wheel: new T.CylinderGeometry(0.42, 0.42, 0.35, 10), light: new T.BoxGeometry(0.4, 0.2, 0.05), glass: new T.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 }), tire: new T.MeshStandardMaterial({ color: 0x0b0b0b }), head: new T.MeshBasicMaterial({ color: 0xfef9c3 }), tail: new T.MeshBasicMaterial({ color: 0xef4444 }) };
+    const OWN = window.SPIDER_WORLDS && window.SPIDER_WORLDS[LV.id];
+    if (OWN) return OWN({ T, G, box, plane, solid, building, stairs, lamp, billboard, tree, makeCar, addCars, loopPath, M, radarRects, zipMeshes, rnd, R, RI, PK, spin: (m, axis, v) => spinners.push({ m, axis, v }) }, ctx);
 
     // Mark, torg, vägar och trottoarer
     plane(2 * B + 40, 2 * B + 40, M.asphalt, 0, 0, 0);

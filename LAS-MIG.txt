@@ -20,7 +20,62 @@ Kampanjen – 12 distrikt i 3 säsonger (140 delmoment)
   Säsong 3 har 31 nya delmoment. Decimal- och procentdelmoment från Times Square och Coney Island ligger nu
   på Wall Street, och rektangel, triangel och skala från Empire State ligger nu i Queens.
 
-Komplett enligt utvecklingsplanen (nytt)
+Nytt efter elevtestet (december 2026)
+  🎯 Vägvisning: överst på skärmen står alltid nästa mål (uppdrag 1–5), med pil och avstånd.
+     Ett gult ljus i staden och en blinkande ring på minikartan visar vägen. Klara uppdrag blir gröna.
+     Ordning: ledtrådar → generatorn (matte) → biljakten → labbet → bossen → nästa distrikt.
+  ⏱️ Speltid i stället för nätvätska: varje rätt löst uppgift ger 1 minut speltid (ändras i Lärarvyn).
+     Timern syns uppe till vänster. Obegränsat med skott. Tar tiden slut kommer en skärm med "Lös uppgifter".
+     Timern står still under bossfighter. Ny elev börjar med 3 minuter. Max 30 minuter sparad tid.
+  🎬 Mini-lektion: efter tre fel på samma uppgift spelas en animerad genomgång upp (modellen ritas fram,
+     ledtrådarna och stegen visas en i taget och läses upp). Sedan kommer en liknande, lite enklare uppgift.
+     Lärarvyns rapport visar vilka delmoment som gett mini-lektioner – ett tecken på gissning.
+  👹 Bossfighter är ren action: både du och bossen har HP. Undvik kloten, hoppa över chockvågorna och spring
+     ur de röda cirklarna (fas 2–3). Efter en chockvåg lyser bossens svaga punkt – då gör nätet 3× skada.
+     Gröna kristaller ger +25 HP. Förlorar man krävs 5 lösta uppgifter för en ny chans.
+     Bossen står på torget när generatorn är hackad (matten är vägen till bossen).
+  📻 Biljakten blir grön när den är klar och ger belöning bara en gång.
+
+Unika banor – Säsong 1 (december 2026)
+  Varje distrikt får en egen bana, ett eget uppdrag och en egen boss. Bara Times Square har torget.
+  🗽 Times Square: torget med biljakten och Doc Ocks labb. Bossen skjuter klot och chockvågor.
+  🏙️ Midtown: skyskrapornas gatunät med taxitrafik. Uppdrag "Takloppet": nå 8 ringar uppe på taken på 2 minuter
+     (hoppa mellan taken, dra dig upp med G). Bossen Taxameter-Titanen siktar och rusar rakt mot dig – spring åt
+     sidan när den röda strimman lyser. Efter rusningen är den trött och har svag punkt.
+  🏮 Chinatown: nattmarknad i trånga gränder med lyktor och en tempelgård. Uppdrag "Lyktjakten": skjut ner 12
+     lyktdrönare på 100 s – de flyr när man kommer nära. Bossen sveper en eldstråle runt gården – hoppa över den.
+  🌳 Central Park: öppen park i skymning med sjö, bro, kullar med utsiktstorn och labbklonens växthus. Uppdrag
+     "Skydda Spindelträdet": tre vågor robotbaggar – släpp inte fram fler än 5. Bossen skickar små kloner som
+     springer mot dig – skjut dem, så öppnas den svaga punkten.
+
+Unika banor – Säsong 2
+  🌉 Brooklyn Bridge: hela banan är bron över floden (hoppar man över räcket hamnar man i vattnet och börjar om
+     på bron). Uppdrag "Rädda lasten": spring in i den gula ringen innan lådan landar – fånga 7 av 10.
+     Bossen Brotrollet hoppar upp och landar där du står – spring ur den röda ringen.
+  🏙️ Empire State: vertikal bana. Uppdrag "Klättra före slemmet": hoppa uppför den orange byggställningen runt tornet
+     och nå taket (46 m) innan det gröna slemmet når fötterna. Bossen Tornhackaren låter tegel regna – undvik skuggorna.
+  ⚓ Hamnen: kaj, tre pirer, containrar, kranar och ett lastfartyg. Uppdrag "Lasta rätt": bär lådorna (F) till piren
+     med samma färg. Bossen Hamnkraken skjuter upp tentakler där ringarna syns – skjut ner en för svag punkt.
+  📰 Daily Bugle – UNDER JORD: tryckerihallen med tryckpressar och löpande band. Uppdrag "Smyg genom tryckeriet":
+     hämta 5 foton utan att hamna i vaktrobotarnas ljuskäglor (uppe på pressarna syns man inte).
+     Bossen Tryckpress-golemen skickar tidningsväggar – ställ dig i den gröna luckan.
+
+Unika banor – Säsong 3
+  💰 Wall Street – UNDER JORD: guldvalvet med rader av bankfack. Uppdrag "Guldrushen": plocka 11 guldmynt innan
+     Börshajens robotar tar 10 (skjut en robot så står den still). Bossen sprutar guldkulor i en spiral.
+  🏡 Queens: villakvarter med trädgårdar, staket, Peters hus och Globparken. Uppdrag "Spionjakten": hitta 6 gömda
+     spionrobotar med signalmätaren (varmt/kallt). Bossen Glob-golemen rullar jätteklot – kliv åt sidan.
+  🎢 Coney Island: nöjesfält, strandpromenad och hav. Uppdrag "Berg-och-dalbanan": åk Cyklonen och skjut minst
+     10 av 16 ballongrobotar. Bossen Karusellkraken snurrar armar runt sig – spring med i luckan.
+  ☢️ Oscorp – UNDER JORD: reaktorhallen med glödande kärna. Uppdrag "Stäng av reaktorn": memorera ordningen
+     plattorna lyser i och spring dit i samma ordning (3, 4 och 5 steg). Doctor Octopus: tentakler i fas 1,
+     rusningar i fas 2 och tegelregn i fas 3.
+
+  Alla 12 distrikt har nu egen bana, eget uppdrag och egen boss. Bara Times Square har torget.
+  Vägvisningen räknar stegen efter distriktet (ledtrådar → generatorn → distriktets uppdrag → bossen).
+  Uppdraget ger +25 🪙 och +40 XP första gången och blir grönt på kartan. Det kan spelas om.
+
+Komplett enligt utvecklingsplanen
   📚 140 delmoment i 12 distrikt. 22 nya: egyptiska siffror, uppskatta, tal nummer n, figurmönster,
      tvåstegsekvationer, pröva lösningen, följa en algoritm, blandad form, punkt/linje/sträcka/stråle,
      parallella och vinkelräta linjer, utvikta kroppar (nät), spegla i rutnät, rätblockets volym, tidtabeller,
