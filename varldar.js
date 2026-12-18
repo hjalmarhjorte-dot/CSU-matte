@@ -71,10 +71,21 @@
     // Tempelgården i mitten
     plane(36, 36, new T.MeshStandardMaterial({ color: 0x57301f, roughness: 0.9 }), 0, 0.02, 0);
     // Tempel i norr
-    box(22, 7, 10, red, 0, 3.5, -24); solid(-11, 11, -29, -19, 7);
+    // Templet går att gå in i: dörröppning mot gården, altare och en ledtråd inne
+    box(22, 7, 1, red, 0, 3.5, -28.5); solid(-11, 11, -29, -28, 7);
+    box(1, 7, 10, red, -10.5, 3.5, -24); solid(-11, -10, -29, -19, 7);
+    box(1, 7, 10, red, 10.5, 3.5, -24); solid(10, 11, -29, -19, 7);
+    box(8, 7, 1, red, -7, 3.5, -19.5); solid(-11, -3, -20, -19, 7);
+    box(8, 7, 1, red, 7, 3.5, -19.5); solid(3, 11, -20, -19, 7);
+    box(6, 2, 1, red, 0, 6, -19.5);
+    box(6.4, 0.3, 1.2, gold, 0, 4.9, -19.5); box(0.3, 5, 1.2, gold, -3.1, 2.5, -19.5); box(0.3, 5, 1.2, gold, 3.1, 2.5, -19.5);
+    plane(20, 8.6, new T.MeshStandardMaterial({ color: 0x3b1d0e, roughness: 0.8 }), 0, 0.03, -24);
+    box(5, 1.2, 2, wood, 0, 0.6, -26.8); solid(-2.5, 2.5, -27.8, -25.8, 1.2);
+    box(1.4, 1.4, 1.4, gold, 0, 1.9, -26.8);
+    [[-7, -22], [7, -22], [-7, -26.5], [7, -26.5]].forEach(([x, z]) => { const l = new T.Mesh(new T.SphereGeometry(0.55, 10, 8), lantern); l.position.set(x, 5, z); k.G.add(l); box(1.2, 3.4, 1.2, dred, x, 1.7, z); solid(x - 0.6, x + 0.6, z - 0.6, z + 0.6, 3.4); });
     box(26, 0.8, 14, dred, 0, 7.6, -24); box(20, 0.6, 11, dred, 0, 9.4, -24); box(14, 0.5, 8, dred, 0, 11, -24);
     box(26.4, 0.25, 14.4, gold, 0, 8.05, -24);
-    billboard(0, 5, -18.9, 0, 8, 1.6, '天 TEMPLET 天', '#7f1d1d', '#fde68a');
+    billboard(0, 7.2, -18.9, 0, 8, 1.4, '天 TEMPLET 天', '#7f1d1d', '#fde68a');
     // Hus i kvarter mellan gränderna (gränder 6 m breda)
     const roofsZip = [];
     for (let x = -66; x <= 50; x += 22) for (let z = -66; z <= 50; z += 22) {
@@ -108,7 +119,7 @@
     return {
       bound: B, spawn: { x: -3, z: 42, yaw: 0 },
       genPos: { x: 63, z: -47 },
-      clueSpots: [{ x: -37, y: 0, z: 40 }, { x: 15, y: 0, z: -37 }, { x: -50, y: 0, z: -37 }, { x: 40, y: 0, z: 17 }],
+      clueSpots: [{ x: -37, y: 0, z: 40 }, { x: -6, y: 0, z: -24 }, { x: -50, y: 0, z: -37 }, { x: 40, y: 0, z: 17 }],
       radarRects: radarRects.slice(), zipMeshes: k.zipMeshes.slice(),
       droneSpots: [[-47, -25], [19, -47], [-25, 41], [41, 19], [-3, -3], [-3, 40], [63, -3], [-47, 63]],
       noChase: true, noLab: true, bossCenter: { x: -3, z: -3 },
@@ -276,6 +287,10 @@
       box(4.2, 0.2, 4.2, new T.MeshBasicMaterial({ color: i % 2 ? 0xfde68a : 0xfb923c }), x, h + 0.1, z);
       return { x, z, h };
     });
+    { const L = pillars[pillars.length - 1], top = L.h - 0.2, ax = Math.abs(L.x) >= Math.abs(L.z);
+      const x0 = ax ? Math.min(L.x, Math.sign(L.x) * 12) : L.x - 2, x1 = ax ? Math.max(L.x, Math.sign(L.x) * 12) : L.x + 2;
+      const z0 = ax ? L.z - 2 : Math.min(L.z, Math.sign(L.z) * 12), z1 = ax ? L.z + 2 : Math.max(L.z, Math.sign(L.z) * 12);
+      box(x1 - x0, 0.4, z1 - z0, scaf, (x0 + x1) / 2, top - 0.2, (z0 + z1) / 2); solid(x0, x1, z0, z1, top); }
     // Staden runt om (inget torg – en bred aveny i söder)
     let n = 0;
     for (let x = -88; x < 88; x += 16) for (let z = -88; z < 88; z += 16) {
@@ -382,8 +397,8 @@
       box(26, 5, 7, press, x, 2.5, z); solid(x - 13, x + 13, z - 3.5, z + 3.5, 5); radarRects.push([x - 13, x + 13, z - 3.5, z + 3.5]);
       for (let r = -10; r <= 10; r += 4) { const c = new T.Mesh(new T.CylinderGeometry(0.9, 0.9, 7.4, 12), roller); c.rotation.x = Math.PI / 2; c.position.set(x + r, 5.6, z); k.G.add(c); }
       // Pappersrullar som trappsteg
-      const sx = x + (x < 0 ? 15 : -15);
-      [[0, 1.2], [2.2, 2.4], [4.4, 3.6]].forEach(([dz, h]) => { const c = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, h, 14), paper); c.position.set(sx, h / 2, z + (z < 0 ? 5 + dz : -5 - dz)); k.G.add(c); solid(sx - 1.1, sx + 1.1, z + (z < 0 ? 5 + dz : -5 - dz) - 1.1, z + (z < 0 ? 5 + dz : -5 - dz) + 1.1, h); });
+      const sg = x < 0 ? 1 : -1, ex = x + sg * 13;
+      [[1.2, 3.6], [3.4, 2.4], [5.6, 1.2]].forEach(([d, h]) => { const cx = ex + sg * d; const c = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, h, 14), paper); c.position.set(cx, h / 2, z); k.G.add(c); solid(cx - 1.1, cx + 1.1, z - 1.1, z + 1.1, h); });
       billboard(x, 8, z + (z < 0 ? 3.6 : -3.6), z < 0 ? 0 : Math.PI, 12, 1.8, 'TRYCKPRESS ' + (x < 0 ? 'A' : 'B'), '#1e3a8a', '#fde68a');
     });
     // Löpande band med tidningar
@@ -571,6 +586,8 @@
     for (let i = 0; i < 70; i++) { const p = curve.getPointAt(i / 70); box(0.4, p.y, 0.4, tie, p.x, p.y / 2, p.z); }
     // Stationen
     box(8, 4.6, 6, new T.MeshStandardMaterial({ color: 0x9d174d }), -62, 2.3, -60); solid(-66, -58, -63, -57, 4.6);
+    const crate = new T.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+    box(2, 2.4, 2.4, crate, -57, 1.2, -60); solid(-58, -56, -61.2, -58.8, 2.4); box(2, 1.2, 2.4, crate, -55, 0.6, -60); solid(-56, -54, -61.2, -58.8, 1.2);
     billboard(-62, 6.5, -56.9, 0, 8, 1.5, 'CYKLONEN', '#831843', '#fde68a');
     [[0, -B - 2, 0], [0, B + 2, 0], [-B - 2, 0, Math.PI / 2], [B + 2, 0, Math.PI / 2]].forEach(([x, z, ry]) => { const w = new T.Mesh(new T.PlaneGeometry(2 * B + 8, 30), M.barrier); w.position.set(x, 15, z); w.rotation.y = ry; k.G.add(w); });
     const safe = [[-B, B, -B, 68]];
@@ -623,7 +640,7 @@
       clueSpots: [{ x: 36, y: 0, z: 12 }, { x: 0, y: 0, z: -40 }, { x: -30, y: 0, z: -30 }, { x: 30, y: 0, z: -30 }],
       radarRects: radarRects.slice(), zipMeshes: [],
       droneSpots: [[0, 20], [20, 0], [-20, 0], [0, -20], [30, 30], [-30, -30], [30, -30], [-30, 30]],
-      noChase: true, noLab: true, bossCenter: { x: 0, z: 0 }, underground: true,
+      noChase: true, noLab: true, bossCenter: { x: 0, z: -26 }, healOff: -8, underground: true,
       npcSpots: [{ x: -8, z: 40 }, { x: 10, z: 38 }],
       gangLines: [[-30, 30, -10, 40], [10, 40, 30, 30], [-40, -10, -40, 10], [40, -10, 40, 10], [-10, -40, 10, -40]],
       sky: { bg: 0x020617, fog: 0x0b1023, density: 0.012 },

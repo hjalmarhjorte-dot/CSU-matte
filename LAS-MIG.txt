@@ -72,6 +72,22 @@ Unika banor – Säsong 3
      rusningar i fas 2 och tegelregn i fas 3.
 
   Alla 12 distrikt har nu egen bana, eget uppdrag och egen boss. Bara Times Square har torget.
+
+Fixar 18 december
+  🏮 Chinatown: templet går nu att gå in i (dörr mot gården, altare och en ledtråd inne).
+  🟠 Den orange uppdragsringen fungerar som en portal: när guiden pekar dit räcker det att gå in i ringen.
+     (F fungerar som förut. Ringen startar inte av sig själv innan ledtrådar och generator är klara.)
+  🏙️ Empire State: en planka leder från sista ställningspelaren upp på taket.
+  📰 Daily Bugle: pappersrullarna är nu en trappa upp till tryckpressarna (foton och ledtrådar ligger där).
+  🎢 Coney Island: två lådor som trappsteg upp på stationstaket (ledtråd).
+  ☢️ Oscorp: bossens startpunkt ligger inte längre inne i reaktorkärnan.
+  🏆 Nytt flöde i varje distrikt: när generatorn är avstängd stannar eleven kvar i distriktet ("Fortsätt i …"),
+     gör distriktets uppdrag och möter bossen. Först när bossen är besegrad visas "Distriktet är räddat!" med knapp
+     till nästa distrikt. Finalen ("Hela New York är räddat") visas efter Doctor Octopus – inte efter generatorn.
+     (Nästa distrikt låses fortfarande upp redan när generatorn är klar, så ingen fastnar.)
+  ⚡ Behöver generatorn flera varv visar guiden "x av y koder knäckta" så att eleven förstår att den ska köras igen.
+  Ett nytt test går igenom alla 12 banor och kontrollerar att varje ledtråd, generator, uppdragsmål och boss går att nå.
+  Bara takringarna i Midtown och tornens toppar på Brooklyn Bridge kräver nätdraget (G), och det är meningen.
   Vägvisningen räknar stegen efter distriktet (ledtrådar → generatorn → distriktets uppdrag → bossen).
   Uppdraget ger +25 🪙 och +40 XP första gången och blir grönt på kartan. Det kan spelas om.
 

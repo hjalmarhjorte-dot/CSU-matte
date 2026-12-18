@@ -1307,7 +1307,7 @@
                 appState.modalOpen = false;
                 persistSave();
                 audio.playSuccess();
-                showToast(`⚡ Bra jobbat! ${cr.done} av ${cr.total} koder i ${activeLevel.districtName} är knäckta. Kör generatorn igen för att knäcka resten.`, 'bg-cyan-700/95');
+                showToast(`⚡ Bra jobbat! ${cr.done} av ${cr.total} koder i ${activeLevel.districtName} är knäckta. Gå till generatorn igen (tryck F) för att knäcka resten – sedan öppnas vägen till bossen.`, 'bg-cyan-700/95');
                 return;
             }
             // Generator Completed!
@@ -1322,13 +1322,14 @@
             if (nextLevel && curIdx + 1 > savedIdx) {
                 save.currentLevelId = nextLevel.id;
             }
-            victoryTarget = nextLevel || activeLevel;
+            victoryTarget = activeLevel;
             persistSave();
 
             audio.playSuccess();
-            document.getElementById('victory-title').textContent = nextLevel ? 'GENERATORN AVSTÄNGD!' : (THEME.finaleTitle || 'UPPDRAGET KLART! 🏆');
-            document.getElementById('victory-body').textContent = activeLevel.storyOutro || 'Snyggt jobbat! Nästa distrikt är nu upplåst.';
-            document.getElementById('btn-victory-continue').textContent = nextLevel ? `TILL ${nextLevel.districtName.toUpperCase()} →` : 'TILLBAKA TILL MANHATTAN ✓';
+            const Bv = bossFor(activeLevel);
+            document.getElementById('victory-title').textContent = 'GENERATORN AVSTÄNGD!';
+            document.getElementById('victory-body').textContent = `Vägen till ${Bv.name} är öppen! ${m2Obj ? 'Gör distriktets uppdrag och möt sedan bossen' : 'Följ det gula ljuset till bossen'} – besegra den för att rädda ${activeLevel.districtName}.`;
+            document.getElementById('btn-victory-continue').textContent = `FORTSÄTT I ${activeLevel.districtName.toUpperCase()} →`;
             document.getElementById('modal-victory').classList.remove('hidden');
         }
 
@@ -2610,6 +2611,16 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             const em = document.getElementById('boss-emoji');
             em.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px) rotate(-8deg)' }, { transform: 'translateX(6px) rotate(8deg)' }, { transform: 'translateX(0)' }], { duration: 350 });
         }
+        function showDistrictSaved(lvl) {
+            if (bossFight || appState.modalOpen) { setTimeout(() => showDistrictSaved(lvl), 1500); return; }
+            const levels = getAllLevelsSorted(), next = levels[levels.indexOf(lvl) + 1] || null;
+            victoryTarget = next || lvl;
+            closeNonBlockingModals();
+            document.getElementById('victory-title').textContent = next ? `${lvl.districtName.toUpperCase()} ÄR RÄDDAT!` : (THEME.finaleTitle || 'HELA NEW YORK ÄR RÄDDAT! 🏆');
+            document.getElementById('victory-body').textContent = lvl.storyOutro || (next ? `Snyggt jobbat! Nästa distrikt, ${next.districtName}, väntar.` : 'Du har räddat hela New York!');
+            document.getElementById('btn-victory-continue').textContent = next ? `TILL ${next.districtName.toUpperCase()} →` : 'TILLBAKA TILL MANHATTAN ✓';
+            document.getElementById('modal-victory').classList.remove('hidden');
+        }
         function bossDefeated() {
             appState.modalOpen = false;
             document.getElementById('boss-bar').classList.add('hidden'); document.getElementById('boss-bar').classList.remove('flex');
@@ -2618,6 +2629,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             if (first) save.bossesBeaten.push(lvl.id);
             persistSave();
             addXP(first ? 60 : 20);
+            if (first) setTimeout(() => showDistrictSaved(lvl), 2200);
             audio.playVictory ? audio.playVictory() : audio.playSuccess();
             showToast(first ? `🏆 ${B.name} är besegrad! +60 XP` : `🏆 ${B.name} besegrad igen! +20 XP`, 'bg-amber-600/95');
         }
@@ -5554,11 +5566,11 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             const near = (arr) => arr.slice().sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
             if (m2) { const tot = 3 + (radio ? 1 : 0) + (mEntry ? 1 : 0) + 1; return { step: tot - 1, total: tot, obj: m2.target ? { pos: m2.target } : null, text: m2.hud, icon: m2.def.icon }; }
             if (left.length) return { step: 1, obj: near(left), text: `Skanna Peters ledtrådar (${clues.length - left.length}/${clues.length})`, icon: '🔍' };
-            if (!done && gen) return { step: 2, obj: gen, text: 'Hacka generatorn med matte – då öppnas vägen till bossen', icon: '⚡' };
+            if (!done && gen) { const cr = skillsCracked(lvl); return { step: 2, obj: gen, text: cr.done ? `Hacka generatorn igen – ${cr.done} av ${cr.total} koder knäckta` : 'Hacka generatorn med matte – då öppnas vägen till bossen', icon: '⚡' }; }
             let n = 2; const total = 3 + (radio ? 1 : 0) + (mEntry ? 1 : 0) + (m2Obj ? 1 : 0);
             if (radio) { n++; if (!save.chasesDone.includes(lvl.id)) return { step: n, total, obj: radio, text: 'Gå till polisradion och stoppa Doc Ocks skåpbil', icon: '📻' }; }
             if (mEntry) { n++; if (!save.missionsDone.includes(lvl.id)) return { step: n, total, obj: mEntry, text: 'Smyg in i Doc Ocks hemliga labb', icon: '🕳️' }; }
-            if (m2Obj) { n++; if (!m2Done(lvl.id)) return { step: n, total, obj: m2Obj, text: `${m2Def.name}: gå till den orange ringen och tryck F`, icon: m2Def.icon }; }
+            if (m2Obj) { n++; if (!m2Done(lvl.id)) return { step: n, total, obj: m2Obj, text: `${m2Def.name}: gå in i den orange ringen`, icon: m2Def.icon }; }
             n++;
             if (!save.bossesBeaten.includes(lvl.id) && bossBeacon) return { step: n, total, obj: bossBeacon.obj, text: `Besegra ${bossFor(lvl).name}!${(save.bossRetry || {})[lvl.id] ? ' (lös 5 uppgifter för en ny chans)' : ''}`, icon: bossFor(lvl).emoji };
             const levels = getAllLevelsSorted(), next = levels[levels.indexOf(lvl) + 1];
@@ -5853,6 +5865,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
         // DISTRIKTENS EGNA UPPDRAG (mission2) och BOSSARNAS EGNA ATTACKER
         // =====================================================================
         let m2 = null, m2Def = null, m2Obj = null;
+        function m2Kill(o) { if (!o) return; scene.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => m.dispose()); }); }
         const m2Done = (id) => (save.m2Done || []).includes(id);
         function buildMission2(level) {
             m2End(true); m2Def = (worldInfo && worldInfo.mission2) || null; m2Obj = null;
@@ -5862,7 +5875,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 14, 8), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.35, depthWrite: false })); beam.position.y = 7;
             const sign = textSprite(`${m2Def.icon} ${m2Def.name.toUpperCase()}`, '#fdba74'); sign.scale.set(5.5, 0.95, 1); sign.position.y = 3.4;
             g.add(ring, beam, sign); districtGroup.add(g);
-            m2Obj = { type: 'm2', id: 'm2', pos: new THREE.Vector3(s.x, 0, s.z), radarColor: '#f97316', label: `${m2Def.icon} UPPDRAG: ${m2Def.name} (F)`, onUse: startMission2 };
+            m2Obj = { type: 'm2', id: 'm2', pos: new THREE.Vector3(s.x, 0, s.z), radarColor: '#f97316', label: `${m2Def.icon} UPPDRAG: ${m2Def.name} – gå in i ringen eller tryck F`, onUse: startMission2 };
             interactables.push(m2Obj);
         }
         function m2Add(o) { scene.add(o); m2.objs.push(o); return o; }
@@ -5873,9 +5886,15 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             audio.playScan();
             showToast(`${m2Def.icon} ${m2Def.name}: ${m2Def.intro}`, 'bg-orange-700/95');
         }
-        function updateMission2(dt) { if (m2) M2_KINDS[m2.def.kind].update(m2, dt); }
+        let m2Cool = 0;
+        function updateMission2(dt) {
+            if (m2) { M2_KINDS[m2.def.kind].update(m2, dt); return; }
+            m2Cool -= dt;
+            if (m2Obj && m2Def && m2Cool <= 0 && !appState.modalOpen && !bossFight && !chase && !m2Done(activeLevel.id)
+                && Math.hypot(player.pos.x - m2Obj.pos.x, player.pos.z - m2Obj.pos.z) < 2 && feetY() < 1.5) { const g = guideTargets(); if (g && g.obj === m2Obj) { m2Cool = 4; startMission2(); } }
+        }
         function m2ShotHit(p) { return !!(m2 && M2_KINDS[m2.def.kind].shot && M2_KINDS[m2.def.kind].shot(m2, p)); }
-        function m2End(silent) { interactables = interactables.filter(o => !o.m2tmp); if (!m2) return; m2.objs.forEach(o => scene.remove(o)); m2 = null; }
+        function m2End(silent) { interactables = interactables.filter(o => !o.m2tmp); if (!m2) return; m2Cool = 5; m2.objs.forEach(o => m2Kill(o)); m2 = null; }
         function m2Win() {
             const d = m2.def, lvl = activeLevel, first = !m2Done(lvl.id);
             m2End();
@@ -5978,7 +5997,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                         const b = m.bugs[i], p = b.g.position, dx = C.x - p.x, dz = C.z - p.z, d = Math.hypot(dx, dz);
                         p.x += dx / d * b.v * dt; p.z += dz / d * b.v * dt; p.y = 0.6 + Math.abs(Math.sin(performance.now() / 90 + i)) * 0.15;
                         b.g.rotation.y = Math.atan2(dx, dz);
-                        if (d < 3) { scene.remove(b.g); m.bugs.splice(i, 1); m.leaks++; audio.playError(); if (m.leaks >= 5) { m2Fail('Baggarna gnagde på trädet för många gånger!'); return; } }
+                        if (d < 3) { m2Kill(b.g); m.bugs.splice(i, 1); m.leaks++; audio.playError(); if (m.leaks >= 5) { m2Fail('Baggarna gnagde på trädet för många gånger!'); return; } }
                     }
                     if (!m.toSpawn && !m.bugs.length && m.pause <= 0) {
                         m.wave++;
@@ -5990,7 +6009,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                     m.hud = `🌳 Våg ${Math.min(m.wave + 1, m.def.waves.length)} av ${m.def.waves.length} · baggar kvar ${m.bugs.length + m.toSpawn} · trädet tål ${5 - m.leaks} till`;
                 },
                 shot(m, p) {
-                    for (let i = 0; i < m.bugs.length; i++) { const b = m.bugs[i]; if (b.g.position.distanceTo(p) < 1.7) { b.hp -= shotDmg || 1; audio.playHit(); if (b.hp <= 0) { scene.remove(b.g); m.bugs.splice(i, 1); } return true; } }
+                    for (let i = 0; i < m.bugs.length; i++) { const b = m.bugs[i]; if (b.g.position.distanceTo(p) < 1.7) { b.hp -= shotDmg || 1; audio.playHit(); if (b.hp <= 0) { m2Kill(b.g); m.bugs.splice(i, 1); } return true; } }
                     return false;
                 }
             }
@@ -6018,7 +6037,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                     else if (c.stage === 'dash') {
                         const s = Math.min(c.L, c.t * 32); bp.set(c.from.x + c.dir.x * s, 2.2, c.from.z + c.dir.z * s);
                         if (Math.hypot(player.pos.x - bp.x, player.pos.z - bp.z) < 3 && feetY() < 3) bossHurtPlayer(28);
-                        if (s >= c.L) { c.stage = 'tired'; c.t = 0; scene.remove(c.strip); F.weakPending = 0.2; }
+                        if (s >= c.L) { c.stage = 'tired'; c.t = 0; m2Kill(c.strip); F.weakPending = 0.2; }
                     } else if (c.stage === 'tired') { bp.y = 2.2; if (c.t > 3.7) { F.ch = null; F.nextCharge = (F.phase >= 3 ? 4 : 6) + Math.random() * 2; } }
                 }
             }
@@ -6042,7 +6061,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                         let diff = Math.abs(((pa - a) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
                         if (dd < 30 && diff < 0.12 && feetY() < 1.4) bossHurtPlayer(22);
                     }
-                    if (S.t > 4.2) { scene.remove(S.beam); F.sw = null; F.nextSweep = (F.phase >= 3 ? 5 : 7) + Math.random() * 2; F.weakPending = 0.2; }
+                    if (S.t > 4.2) { m2Kill(S.beam); F.sw = null; F.nextSweep = (F.phase >= 3 ? 5 : 7) + Math.random() * 2; F.weakPending = 0.2; }
                 }
             }
             // Kloner: små labbkloner springer mot spelaren
@@ -6063,23 +6082,23 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 for (let i = F.minions.length - 1; i >= 0; i--) {
                     const M = F.minions[i], p = M.g.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
                     p.x += dx / d * M.v * dt; p.z += dz / d * M.v * dt; M.g.rotation.y = Math.atan2(dx, dz);
-                    if (d < 1.4) { scene.remove(M.g); F.minions.splice(i, 1); bossHurtPlayer(12); if (!F.minions.length) { F.nextMin = 6; F.weakPending = 0.2; } }
+                    if (d < 1.4) { m2Kill(M.g); F.minions.splice(i, 1); bossHurtPlayer(12); if (!F.minions.length) { F.nextMin = 6; F.weakPending = 0.2; } }
                 }
             }
         }
         function bossMinionHit(p) {
             const F = bossFight; if (!F || !F.minions) return false;
             for (let i = 0; i < F.minions.length; i++) if (F.minions[i].g.position.distanceTo(p) < 1.4 || new THREE.Vector3(F.minions[i].g.position.x, 0.9, F.minions[i].g.position.z).distanceTo(p) < 1.3) {
-                scene.remove(F.minions[i].g); F.minions.splice(i, 1); audio.playHit();
+                m2Kill(F.minions[i].g); F.minions.splice(i, 1); audio.playHit();
                 if (!F.minions.length) { F.nextMin = (F.phase >= 3 ? 4 : 6); F.weakPending = 0.2; }
                 return true;
             }
             return false;
         }
         function bossStyleClear(F) {
-            if (F.ch && F.ch.strip) scene.remove(F.ch.strip); F.ch = null;
-            if (F.sw && F.sw.beam) scene.remove(F.sw.beam); F.sw = null;
-            (F.minions || []).forEach(M => scene.remove(M.g)); F.minions = [];
+            if (F.ch && F.ch.strip) m2Kill(F.ch.strip); F.ch = null;
+            if (F.sw && F.sw.beam) m2Kill(F.sw.beam); F.sw = null;
+            (F.minions || []).forEach(M => m2Kill(M.g)); F.minions = [];
         }
         // =====================================================================
         // SÄSONG 2: uppdragen fånga / stiger / lasta / smyg, bossattackerna slam / rain / tentacles / paperwall,
@@ -6130,7 +6149,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                         c.rg.scale.setScalar(1.4 - 0.4 * f); c.sh.material.opacity = 0.12 + 0.3 * f;
                         if (f >= 1) {
                             const ok = Math.hypot(player.pos.x - c.p.x, player.pos.z - c.p.z) < 2.8 && feetY() < 3;
-                            [c.rg, c.sh, c.cr].forEach(o => scene.remove(o));
+                            [c.rg, c.sh, c.cr].forEach(o => m2Kill(o));
                             if (ok) { m.caught++; audio.playScan(); showToast(`📦 Fångad! ${m.caught}/${d.need}`, 'bg-emerald-700/90'); }
                             else { m.missed++; audio.playError(); showToast(`📦 Lådan föll i floden (${m.missed}/${d.n - d.need + 1})`, 'bg-red-700/90'); }
                             m.cur = null; m.next = 0.7;
@@ -6216,7 +6235,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                     const d = m.def; m.inv -= dt;
                     const t = performance.now() / 1000;
                     m.photos.forEach(P => { if (P.got) return; P.g.position.y = P.y + Math.sin(t * 2.5) * 0.25; P.g.rotation.y += dt * 1.5;
-                        if (P.g.position.distanceTo(v3(player.pos.x, feetY() + 0.9, player.pos.z)) < 2) { P.got = true; scene.remove(P.g); m.got++; audio.playScan(); showToast(`📸 Foto ${m.got}/${m.photos.length}!`, 'bg-emerald-700/90'); } });
+                        if (P.g.position.distanceTo(v3(player.pos.x, feetY() + 0.9, player.pos.z)) < 2) { P.got = true; m2Kill(P.g); m.got++; audio.playScan(); showToast(`📸 Foto ${m.got}/${m.photos.length}!`, 'bg-emerald-700/90'); } });
                     if (m.got >= m.photos.length) { m2Win(); return; }
                     for (const R of m.robots) {
                         R.s += R.v * dt; const p = pathAt(R.pts, R.s);
@@ -6246,9 +6265,9 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 if (!F.sl && F.nextSlam <= 0) { const mk = ring2(4.5, 0xef4444, 0.85); mk.position.set(player.pos.x, 0.15, player.pos.z); scene.add(mk); F.sl = { t: 0, stage: 'up', mk, from: bp.clone() }; refreshBossHud('🌉 Brotrollet hoppar – spring ur den röda ringen!'); }
                 if (F.sl) { const S = F.sl; S.t += dt;
                     if (S.stage === 'up') { bp.lerp(v3(S.mk.position.x, 26, S.mk.position.z), Math.min(1, dt * 3)); if (S.t < 0.9) S.mk.position.set(player.pos.x, 0.15, player.pos.z); S.mk.scale.setScalar(1 + 0.1 * Math.sin(S.t * 20)); if (S.t > 1.7) { S.stage = 'down'; S.t = 0; } }
-                    else if (S.stage === 'down') { bp.set(S.mk.position.x, Math.max(2, 26 - S.t * 110), S.mk.position.z); if (bp.y <= 2) { S.stage = 'stuck'; S.t = 0; audio.playHit(); if (Math.hypot(player.pos.x - bp.x, player.pos.z - bp.z) < 4.5 && f < 2) bossHurtPlayer(30); scene.remove(S.mk); S.wave = ring2(1, 0xfbbf24, 0.8); S.wave.position.set(bp.x, 0.2, bp.z); scene.add(S.wave); F.weakPending = 0.2; } }
+                    else if (S.stage === 'down') { bp.set(S.mk.position.x, Math.max(2, 26 - S.t * 110), S.mk.position.z); if (bp.y <= 2) { S.stage = 'stuck'; S.t = 0; audio.playHit(); if (Math.hypot(player.pos.x - bp.x, player.pos.z - bp.z) < 4.5 && f < 2) bossHurtPlayer(30); m2Kill(S.mk); S.wave = ring2(1, 0xfbbf24, 0.8); S.wave.position.set(bp.x, 0.2, bp.z); scene.add(S.wave); F.weakPending = 0.2; } }
                     else { bp.y = 2; if (S.wave) { S.wave.scale.setScalar(1 + S.t * 14); S.wave.material.opacity = Math.max(0, 0.8 - S.t); }
-                        if (S.t > 3.6) { if (S.wave) scene.remove(S.wave); F.sl = null; F.nextSlam = (F.phase >= 3 ? 3.5 : 5) + Math.random() * 2; } }
+                        if (S.t > 3.6) { if (S.wave) m2Kill(S.wave); F.sl = null; F.nextSlam = (F.phase >= 3 ? 3.5 : 5) + Math.random() * 2; } }
                 }
             }
             // Tornhackaren: tegelregn från himlen
@@ -6261,7 +6280,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                         const br = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x9a3412 })); br.position.set(x, 30, z); scene.add(br); F.bricks.push({ x, z, sh, br, t: 0 }); }
                     if (F.rainT <= 0) { F.rainT = null; F.nextRain = (F.phase >= 3 ? 4 : 6) + Math.random() * 2; F.weakPending = 1.2; } }
                 for (let i = F.bricks.length - 1; i >= 0; i--) { const b = F.bricks[i]; b.t += dt; b.br.position.y = 30 - b.t * 27; b.br.rotation.x += dt * 6; b.sh.material.opacity = 0.2 + 0.4 * Math.min(1, b.t);
-                    if (b.br.position.y <= 0.4) { if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.9 && f < 2.5) bossHurtPlayer(14); scene.remove(b.br); scene.remove(b.sh); F.bricks.splice(i, 1); } }
+                    if (b.br.position.y <= 0.4) { if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.9 && f < 2.5) bossHurtPlayer(14); m2Kill(b.br); m2Kill(b.sh); F.bricks.splice(i, 1); } }
             }
             // Hamnkraken: tentakler skjuter upp ur marken (skjut dem!)
             if (bossHas('tentacles')) {
@@ -6276,9 +6295,9 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 }
                 for (let i = F.tents.length - 1; i >= 0; i--) { const T = F.tents[i]; T.t += dt;
                     if (T.t < 1.1) T.rip.scale.setScalar(1 + 0.3 * Math.sin(T.t * 18));
-                    else { if (T.rip.parent) scene.remove(T.rip); T.m.position.y = Math.min(4, -4 + (T.t - 1.1) * 40); T.m.rotation.z = Math.sin(T.t * 3 + i) * 0.15;
+                    else { if (T.rip.parent) m2Kill(T.rip); T.m.position.y = Math.min(4, -4 + (T.t - 1.1) * 40); T.m.rotation.z = Math.sin(T.t * 3 + i) * 0.15;
                         if (Math.hypot(player.pos.x - T.x, player.pos.z - T.z) < 1.6 && f < 7) bossHurtPlayer(18); }
-                    if (T.t > 6) { scene.remove(T.m); scene.remove(T.rip); F.tents.splice(i, 1); if (!F.tents.length) F.nextTent = (F.phase >= 3 ? 3.5 : 5); } }
+                    if (T.t > 6) { m2Kill(T.m); m2Kill(T.rip); F.tents.splice(i, 1); if (!F.tents.length) F.nextTent = (F.phase >= 3 ? 3.5 : 5); } }
             }
             // Tryckpress-golemen: tidningsväggar rullar över golvet – hitta luckan
             if (bossHas('paperwall')) {
@@ -6301,7 +6320,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                     const along = Wl.axis === 'z' ? player.pos.z - BOSS_CENTER.z : player.pos.x - BOSS_CENTER.x, lat = Wl.axis === 'z' ? player.pos.x - BOSS_CENTER.x : -(player.pos.z - BOSS_CENTER.z);
                     if (Wl.axis === 'z') Wl.g.position.set(BOSS_CENTER.x, 0, BOSS_CENTER.z + Wl.pos); else Wl.g.position.set(BOSS_CENTER.x + Wl.pos, 0, BOSS_CENTER.z);
                     if (Math.abs(along - Wl.pos) < 1.1 && Math.abs(lat) < 22 && Math.abs(lat - Wl.gap) > Wl.G / 2 - 0.4 && f < 4) bossHurtPlayer(22);
-                    if (Math.abs(Wl.pos) > 26 && Math.sign(Wl.pos) === Wl.dir) { scene.remove(Wl.g); F.walls.splice(i, 1); if (!F.walls.length) { F.nextWall = (F.phase >= 3 ? 4 : 6); F.weakPending = 0.2; } } }
+                    if (Math.abs(Wl.pos) > 26 && Math.sign(Wl.pos) === Wl.dir) { m2Kill(Wl.g); F.walls.splice(i, 1); if (!F.walls.length) { F.nextWall = (F.phase >= 3 ? 4 : 6); F.weakPending = 0.2; } } }
             }
         }
         function bossStyleHit2(p) {
@@ -6314,10 +6333,10 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
             return false;
         }
         function bossStyleClear2(F) {
-            if (F.sl) { scene.remove(F.sl.mk); if (F.sl.wave) scene.remove(F.sl.wave); } F.sl = null;
-            (F.bricks || []).forEach(b => { scene.remove(b.br); scene.remove(b.sh); }); F.bricks = []; F.rainT = null;
-            (F.tents || []).forEach(T => { scene.remove(T.m); scene.remove(T.rip); }); F.tents = [];
-            (F.walls || []).forEach(w => scene.remove(w.g)); F.walls = [];
+            if (F.sl) { m2Kill(F.sl.mk); if (F.sl.wave) m2Kill(F.sl.wave); } F.sl = null;
+            (F.bricks || []).forEach(b => { m2Kill(b.br); m2Kill(b.sh); }); F.bricks = []; F.rainT = null;
+            (F.tents || []).forEach(T => { m2Kill(T.m); m2Kill(T.rip); }); F.tents = [];
+            (F.walls || []).forEach(w => m2Kill(w.g)); F.walls = [];
         }
         const BOSS_TIPS = {
             wave: 'Skjut nät på bossen! Undvik kloten och hoppa över chockvågorna – efter en våg lyser den svaga punkten.',
@@ -6349,7 +6368,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                 update(m, dt) {
                     const d = m.def, t = performance.now() / 1000;
                     m.coins.forEach(C => { if (C.taken) return; C.c.rotation.z += dt * 3; C.c.position.y = 1.1 + Math.sin(t * 3 + C.x) * 0.15;
-                        if (Math.hypot(player.pos.x - C.x, player.pos.z - C.z) < 1.8 && feetY() < 2.5) { C.taken = true; scene.remove(C.c); m.me++; audio.playScan(); } });
+                        if (Math.hypot(player.pos.x - C.x, player.pos.z - C.z) < 1.8 && feetY() < 2.5) { C.taken = true; m2Kill(C.c); m.me++; audio.playScan(); } });
                     for (const R of m.rivals) {
                         R.stun -= dt; R.e.material.color.setHex(R.stun > 0 ? 0x64748b : 0xef4444);
                         if (R.stun > 0) { R.g.rotation.y += dt * 8; continue; }
@@ -6358,7 +6377,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                         const dx = tg.x - R.g.position.x, dz = tg.z - R.g.position.z, dd = Math.hypot(dx, dz);
                         R.g.position.x += dx / dd * R.v * dt; R.g.position.z += dz / dd * R.v * dt; R.g.position.y = dd < 3 ? Math.max(1.4, R.g.position.y - dt * 6) : Math.min(5, R.g.position.y + dt * 4);
                         R.g.rotation.y = Math.atan2(dx, dz);
-                        if (dd < 1.2) { tg.taken = true; scene.remove(tg.c); m.them++; }
+                        if (dd < 1.2) { tg.taken = true; m2Kill(tg.c); m.them++; }
                     }
                     if (m.me >= d.need) { m2Win(); return; }
                     if (m.them >= d.rivalWin || !m.coins.some(C => !C.taken)) { m2Fail('Börshajens robotar tog för många mynt!'); return; }
@@ -6383,7 +6402,7 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                     let best = 1e9;
                     m.bots.forEach(Bt => { if (Bt.found) return; const dd = Math.hypot(player.pos.x - Bt.x, player.pos.z - Bt.z); best = Math.min(best, dd);
                         Bt.g.visible = dd < 9; Bt.led.visible = Math.floor(performance.now() / 250) % 2 === 0;
-                        if (dd < 2.6 && feetY() < 2) { Bt.found = true; scene.remove(Bt.g); m.found++; audio.playScan(); showToast(`📡 Spionrobot fångad! ${m.found}/${m.bots.length}`, 'bg-emerald-700/90'); } });
+                        if (dd < 2.6 && feetY() < 2) { Bt.found = true; m2Kill(Bt.g); m.found++; audio.playScan(); showToast(`📡 Spionrobot fångad! ${m.found}/${m.bots.length}`, 'bg-emerald-700/90'); } });
                     if (m.found >= m.bots.length) { m2Win(); return; }
                     if (m.t <= 0) { m2Fail('Spionrobotarna hann skicka sina bilder!'); return; }
                     const bars = best < 6 ? 5 : best < 12 ? 4 : best < 22 ? 3 : best < 35 ? 2 : 1;
@@ -6493,15 +6512,15 @@ body{font-family:Atkinson Hyperlegible, Inter, sans-serif;color:#0f172a;margin:2
                     scene.add(g); F.car = { g, balls, t: 0, v: (Math.random() < 0.5 ? 1 : -1) * (F.phase >= 3 ? 1.1 : 0.8) }; refreshBossHud('🎠 Karusellen snurrar! Spring med i luckan.'); }
                 if (F.car) { const C = F.car; C.t += dt; C.g.rotation.y += C.v * dt * Math.min(1, C.t / 1.2);
                     if (C.t > 1.2) for (const m of C.balls) { const w = m.getWorldPosition(new THREE.Vector3()); if (Math.hypot(player.pos.x - w.x, player.pos.z - w.z) < 1.5 && f < 2.6) { bossHurtPlayer(16); break; } }
-                    if (C.t > 7) { scene.remove(C.g); F.car = null; F.nextCar = (F.phase >= 3 ? 3.5 : 5) + Math.random() * 2; F.weakPending = 0.2; } }
+                    if (C.t > 7) { m2Kill(C.g); F.car = null; F.nextCar = (F.phase >= 3 ? 3.5 : 5) + Math.random() * 2; F.weakPending = 0.2; } }
             }
             for (let i = F.shots3.length - 1; i >= 0; i--) { const S = F.shots3[i]; S.t += dt; S.m.position.x += S.vx * dt; S.m.position.z += S.vz * dt; if (S.roll) S.m.rotation.x += dt * 7;
-                const r = S.r || 1.1; if (Math.hypot(player.pos.x - S.m.position.x, player.pos.z - S.m.position.z) < r && f < (S.roll ? 3.6 : 2.4)) { bossHurtPlayer(S.dmg || 12); if (!S.roll) { scene.remove(S.m); F.shots3.splice(i, 1); continue; } }
-                if (S.t > 4.5) { scene.remove(S.m); F.shots3.splice(i, 1); } }
+                const r = S.r || 1.1; if (Math.hypot(player.pos.x - S.m.position.x, player.pos.z - S.m.position.z) < r && f < (S.roll ? 3.6 : 2.4)) { bossHurtPlayer(S.dmg || 12); if (!S.roll) { m2Kill(S.m); F.shots3.splice(i, 1); continue; } }
+                if (S.t > 4.5) { m2Kill(S.m); F.shots3.splice(i, 1); } }
         }
         function bossStyleClear3(F) {
-            (F.shots3 || []).forEach(S => scene.remove(S.m)); F.shots3 = []; F.spT = null;
-            if (F.car) scene.remove(F.car.g); F.car = null;
+            (F.shots3 || []).forEach(S => m2Kill(S.m)); F.shots3 = []; F.spT = null;
+            if (F.car) m2Kill(F.car.g); F.car = null;
         }
 
         // Distriktets egen planlösning: bossarena, NPC:er, gäng, himmel
